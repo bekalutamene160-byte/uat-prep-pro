@@ -1,0 +1,1 @@
+export const FREE_QUESTIONS_LIMIT = 50;

@@ -1,7 +1,14 @@
-import type { NextConfig } from "next";
-
-const nextConfig: NextConfig = {
-  /* config options here */
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  // Forces Next.js to build a static HTML/CSS/JS export
+  
+  // Keeps URLs clean (e.g., /dashboard instead of /dashboard/)
+  trailingSlash: false,
+  
+  // Required for static exports if you use next/image components later
+  images: { 
+    unoptimized: true 
+  }
 };
 
 export default nextConfig;
