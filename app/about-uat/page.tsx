@@ -280,7 +280,7 @@ export default function AboutUATPage() {
                 </ul>
                 <div className="p-4 bg-rose-950/30 border border-rose-800/40 rounded-xl flex items-start gap-3">
                   <AlertCircle className="h-5 w-5 text-rose-400 shrink-0 mt-0.5" />
-                  <p className="text-rose-200 text-xs sm:text-sm font-medium"><b>Crucial Warning!</b> Check the official exam day instructions for negative marking policies. If negative marking is applied (e.g., deducting points for wrong answers), blind guessing will severely hurt your score.</p>
+                  <p className="text-rose-200 text-xs sm:text-sm font-medium"><b>Pro Tip:</b> The exam is not just about knowing formulas. It&apos;s about applying them quickly and accurately. Practice with timed mock exams to build the speed and confidence needed to excel.</p>
                 </div>
               </div>
 
@@ -307,7 +307,7 @@ export default function AboutUATPage() {
                 <div className="space-y-4">
                   <div className="p-4 bg-slate-950/50 rounded-xl border border-slate-700">
                     <h4 className="font-bold text-slate-200 text-sm mb-2">Government Cut-Offs</h4>
-                    <p className="text-slate-400 text-xs sm:text-sm mb-2">To secure a government-sponsored seat, male students typically need a composite score (National Exam + Entrance Exam) of <b className="text-blue-300">80+</b>, while female students benefit from affirmative action and may secure seats with scores in the <b className="text-blue-300">75+</b> range. (Note: Exact cut-offs fluctuate slightly year by year based on national student performance).</p>
+                    <p className="text-slate-400 text-xs sm:text-sm mb-2">To secure a government-sponsored seat, male students typically need a composite score (National Exam + Entrance Exam) of <b className="text-blue-300">60% entrance and 40% national exam</b>, while female students benefit from affirmative action and may secure seats with scores in the <b className="text-blue-300">70-75%</b> range. (Note: Exact cut-offs fluctuate slightly year by year based on national student performance).</p>
                   </div>
                   <div className="p-4 bg-slate-950/50 rounded-xl border border-slate-700">
                     <h4 className="font-bold text-slate-200 text-sm mb-2">Self-Sponsored Minimums</h4>
