@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
+// Ensure Next.js doesn't cache this webhook route
+export const dynamic = "force-dynamic";
+
 const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const ADMIN_CHAT_ID = "7397324997"; 
 const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbzNUM_i5pxHktaEY7X4O1W3JsVVztkY-_WgeLpA6N4Fion_OQ1hwXm7B9n40UkqKK4n/exec"; 
@@ -17,7 +20,6 @@ export async function POST(request: Request) {
       const callbackData = callbackQuery.data || "";
       const clickerId = callbackQuery.from.id.toString();
 
-      // Helper to instantly stop the button from spinning
       const answerCallback = async (text: string) => {
         await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/answerCallbackQuery`, {
           method: "POST",
@@ -26,7 +28,6 @@ export async function POST(request: Request) {
         });
       };
 
-      // Security: Ensure only the admin can click the buttons
       if (clickerId !== ADMIN_CHAT_ID) {
         await answerCallback("❌ Unauthorized");
         return NextResponse.json({ ok: true });
@@ -36,7 +37,6 @@ export async function POST(request: Request) {
 
       if (action === "approve" && purchaseId) {
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        // STRICTLY FORCE SERVICE ROLE KEY to bypass RLS
         const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
         if (!supabaseUrl || !serviceKey) {
@@ -56,15 +56,14 @@ export async function POST(request: Request) {
           console.error("Supabase Update Error:", error.message);
           await answerCallback("❌ DB Error");
         } else {
-          // Edit the Telegram message to show it's approved
           await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/editMessageText`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               chat_id: callbackQuery.message.chat.id,
               message_id: callbackQuery.message.message_id,
-              text: `✅ *APPROVED!*\n\nPurchase ID: \`${purchaseId}\`\nAccess has been granted to the student.`,
-              parse_mode: "Markdown",
+              text: `✅ <b>APPROVED!</b>\n\nPurchase ID: <code>${purchaseId}</code>\nAccess has been granted to the student.`,
+              parse_mode: "HTML",
             }),
           });
           await answerCallback("✅ Approved!");
@@ -82,17 +81,19 @@ export async function POST(request: Request) {
 
     const chatId = message.chat.id.toString();
     const text = message.text.trim();
-    const firstName = message.from.first_name || "Student";
+    // Sanitize the name so HTML tags don't break the parser
+    let firstName = message.from.first_name || "Student";
+    firstName = firstName.replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
     if (text.startsWith("/start")) {
-      // Send the upgraded Telegram message
-      await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`, {
+      const tgRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           chat_id: chatId,
-          text: `🚀 *Welcome, ${firstName}!*\n\nYou’ve just taken the first step toward securing your seat at AAU, AASTU, or ASTU.\n\nThe UAT doesn't just test what you memorized—it tests how you *think*. At UAT Prep Pro, we’ve decoded the 830+ most brutal aptitude and STEM questions into clear, step-by-step masterpieces with pro-tips for every single problem.\n\n🎯 *What you get:*\n• Deep explanations that rewire your brain for speed.\n• Real exam-style questions for both AAU & AASTU/ASTU.\n• Premium support, admission guides, and book sources.\n\nReady to conquer the exam? Tap below to start your journey, and join our official channel for free weekly mock tests and critical updates! 👇`,
-          parse_mode: "Markdown",
+          // Switched to HTML tags for stability
+          text: `🚀 <b>Welcome, ${firstName}!</b>\n\nYou’ve just taken the first step toward securing your seat at AAU, AASTU, or ASTU.\n\nThe UAT doesn't just test what you memorized—it tests how you <i>think</i>. At UAT Prep Pro, we’ve decoded the 830+ most brutal aptitude and STEM questions into clear, step-by-step masterpieces with pro-tips for every single problem.\n\n🎯 <b>What you get:</b>\n• Deep explanations that rewire your brain for speed.\n• Real exam-style questions for both AAU & AASTU/ASTU.\n• Premium support, admission guides, and book sources.\n\nReady to conquer the exam? Tap below to start your journey, and join our official channel for free weekly mock tests and critical updates! 👇`,
+          parse_mode: "HTML", 
           reply_markup: { 
             inline_keyboard: [
               [{ text: "🌐 Open Prep Workspace", url: "https://uat-prep-pro.vercel.app/" }],
@@ -101,6 +102,11 @@ export async function POST(request: Request) {
           }
         }),
       });
+
+      if (!tgRes.ok) {
+        const errData = await tgRes.json();
+        console.error("Telegram API Error on /start:", JSON.stringify(errData));
+      }
 
       // Save to Google Sheets safely in the background
       try {
@@ -111,12 +117,13 @@ export async function POST(request: Request) {
           method: "POST", 
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ chatID: chatId, firstName: firstName }),
-          signal: controller.signal
+          signal: controller.signal,
+          redirect: "follow" // Essential for Google Apps Script
         });
         
         clearTimeout(timeoutId);
       } catch (sheetError) {
-        console.log("Database logging bypass or timeout handled safely:", sheetError);
+        console.log("Google Sheets logging bypass or timeout handled safely");
       }
       
       return NextResponse.json({ ok: true });
@@ -150,7 +157,7 @@ export async function POST(request: Request) {
             const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ chat_id: id, text: `📢 **AAU Entrance Update**\n\n${content}`, parse_mode: "Markdown" })
+              body: JSON.stringify({ chat_id: id, text: `📢 <b>AAU Entrance Update</b>\n\n${content}`, parse_mode: "HTML" })
             });
             if (res.ok) successCount++;
           } catch (err) {}
