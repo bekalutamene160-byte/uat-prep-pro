@@ -28,7 +28,7 @@ export default function TelegramContact() {
         className="pointer-events-auto group flex items-center justify-end gap-3 bg-slate-900/80 backdrop-blur-md border border-slate-800 hover:border-emerald-500 text-slate-200 hover:text-white p-3 rounded-xl shadow-xl transition-all duration-300 transform hover:-translate-x-1"
       >
         <span className="text-xs font-semibold tracking-wide uppercase opacity-0 max-w-0 overflow-hidden group-hover:opacity-100 group-hover:max-w-[120px] transition-all duration-300 ease-out whitespace-nowrap">
-          Help Desk
+          customer support
         </span>
         {/* Support/Headset Symbol */}
         <svg className="w-5 h-5 flex-shrink-0 stroke-current text-emerald-400 group-hover:text-emerald-300 fill-none stroke-2" viewBox="0 0 24 24">
@@ -44,7 +44,7 @@ export default function TelegramContact() {
         className="pointer-events-auto group flex items-center justify-end gap-3 bg-slate-900/80 backdrop-blur-md border border-slate-800 hover:border-amber-500 text-slate-200 hover:text-white p-3 rounded-xl shadow-xl transition-all duration-300 transform hover:-translate-x-1"
       >
         <span className="text-xs font-semibold tracking-wide uppercase opacity-0 max-w-0 overflow-hidden group-hover:opacity-100 group-hover:max-w-[120px] transition-all duration-300 ease-out whitespace-nowrap">
-          Updates
+          telegram channel
         </span>
         {/* Community/Megaphone Symbol */}
         <svg className="w-5 h-5 flex-shrink-0 stroke-current text-amber-400 group-hover:text-amber-300 fill-none stroke-2" viewBox="0 0 24 24">

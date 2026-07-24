@@ -93,7 +93,7 @@ export async function POST(request: Request) {
           chat_id: chatId,
           text: `👋 Welcome, ${firstName}!\n\nThis is the official platform bot for UAT Prep Pro. We help you secure your placement at AAU or AASTU with highly accurate, exam-specific training.\n\nStay tuned here for weekly high-yield quizzes, or tap below to access your main dashboard workspace.`,
           reply_markup: { 
-            inline_keyboard: [[{ text: "🌐 Open AAU Prep Workspace", url: "https://uat-prep-pro-gamma.vercel.app/dashboard" }]] 
+            inline_keyboard: [[{ text: "🌐 Open AAU and AASTU Prep Workspace", url: "https://uat-prep-pro.vercel.app" }]] 
           }
         }),
       });
