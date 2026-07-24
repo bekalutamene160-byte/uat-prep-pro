@@ -96,7 +96,7 @@ export async function POST(request: Request) {
           parse_mode: "HTML", 
           reply_markup: { 
             inline_keyboard: [
-              [{ text: "🌐 Open Prep Workspace", url: "https://uat-prep-pro.vercel.app/" }],
+              [{ text: "🌐 Open Prep Workspace", url: "https://uatprep-pro.vercel.app/" }],
               [{ text: "📢 Join Telegram Channel", url: "https://t.me/uatpreppro" }]
             ] 
           }
