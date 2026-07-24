@@ -85,15 +85,19 @@ export async function POST(request: Request) {
     const firstName = message.from.first_name || "Student";
 
     if (text.startsWith("/start")) {
-      // Send the Telegram message instantly
+      // Send the upgraded Telegram message
       await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           chat_id: chatId,
-          text: `👋 Welcome, ${firstName}!\n\nThis is the official platform bot for UAT Prep Pro. We help you secure your placement at AAU or AASTU with highly accurate, exam-specific training.\n\nStay tuned here for weekly high-yield quizzes, or tap below to access your main dashboard workspace.`,
+          text: `🚀 *Welcome, ${firstName}!*\n\nYou’ve just taken the first step toward securing your seat at AAU, AASTU, or ASTU.\n\nThe UAT doesn't just test what you memorized—it tests how you *think*. At UAT Prep Pro, we’ve decoded the 830+ most brutal aptitude and STEM questions into clear, step-by-step masterpieces with pro-tips for every single problem.\n\n🎯 *What you get:*\n• Deep explanations that rewire your brain for speed.\n• Real exam-style questions for both AAU & AASTU/ASTU.\n• Premium support, admission guides, and book sources.\n\nReady to conquer the exam? Tap below to start your journey, and join our official channel for free weekly mock tests and critical updates! 👇`,
+          parse_mode: "Markdown",
           reply_markup: { 
-            inline_keyboard: [[{ text: "🌐 Open AAU and AASTU Prep Workspace", url: "https://uat-prep-pro.vercel.app" }]] 
+            inline_keyboard: [
+              [{ text: "🌐 Open Prep Workspace", url: "https://uat-prep-pro.vercel.app/" }],
+              [{ text: "📢 Join Telegram Channel", url: "https://t.me/uatpreppro" }]
+            ] 
           }
         }),
       });
