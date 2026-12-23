@@ -1,23 +1,11 @@
 import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { normalizeSubjectId, studyStreak } from "@/lib/rules.mjs";
 import { redirect } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
 import DashboardUI, { SubjectData, MetricData } from "./DashboardUI";
 
 export const dynamic = "force-dynamic";
-
-// Smart normalizing helper to match subject IDs regardless of spelling variations
-function normalizeSubjectId(id: string): string {
-  const clean = id.toLowerCase().trim();
-  if (clean === "math" || clean === "mathematics") return "math";
-  if (clean === "phy" || clean === "physics") return "phy";
-  if (clean === "chem" || clean === "chemistry") return "chem";
-  if (clean === "bio" || clean === "biology") return "bio";
-  if (clean === "eng" || clean === "english" || clean === "eng_aastu") return "eng_aastu";
-  if (clean === "verbal" || clean === "verbal_reasoning" || clean === "verbal reasoning") return "verbal";
-  if (clean === "analytical" || clean === "logic" || clean === "analytical & logic") return "analytical";
-  if (clean === "quantitative" || clean === "quant" || clean === "quantitative aptitude") return "quantitative";
-  return clean;
-}
 
 // Interface for the professional recommendations engine
 export interface PerformanceRecommendation {
@@ -28,7 +16,7 @@ export interface PerformanceRecommendation {
 }
 
 export default async function DashboardPage() {
-  const session = await getServerSession();
+  const session = await getServerSession(authOptions);
   if (!session?.user?.email) {
     redirect("/login");
   }
@@ -36,18 +24,8 @@ export default async function DashboardPage() {
   const userEmail = session.user.email.toLowerCase().trim();
   const userName = session.user.name || "Student";
 
-  console.log("------------------------------------------------");
-  console.log(`[DASHBOARD DEBUG]: Fetching stats for user: ${userEmail}`);
-
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  
-  const supabase = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false }
-  });
-
   // Base structures for layout tracks
-  let aastuSubjects: SubjectData[] = [
+  const aastuSubjects: SubjectData[] = [
     { id: "math", name: "Mathematics", score: 0, totalQuestions: 0, correctAnswers: 0 },
     { id: "phy", name: "Physics", score: 0, totalQuestions: 0, correctAnswers: 0 },
     { id: "chem", name: "Chemistry", score: 0, totalQuestions: 0, correctAnswers: 0 },
@@ -55,7 +33,7 @@ export default async function DashboardPage() {
     { id: "eng_aastu", name: "English", score: 0, totalQuestions: 0, correctAnswers: 0 },
   ];
 
-  let aauSubjects: SubjectData[] = [
+  const aauSubjects: SubjectData[] = [
     { id: "verbal", name: "Verbal Reasoning", score: 0, totalQuestions: 0, correctAnswers: 0 },
     { id: "analytical", name: "Analytical & Logic", score: 0, totalQuestions: 0, correctAnswers: 0 },
     { id: "quantitative", name: "Quantitative Aptitude", score: 0, totalQuestions: 0, correctAnswers: 0 },
@@ -63,66 +41,37 @@ export default async function DashboardPage() {
 
   let totalCorrect = 0;
   let totalAttempted = 0;
-  let simulatedTakenCount = 0;
+  let streak = 0;
 
-  try {
-    const [masteryResponse, examLogsResponse] = await Promise.all([
-      supabase.from("subject_mastery").select("*").eq("user_email", userEmail),
-      supabase.from("purchases").select("status").eq("user_email", userEmail)
-    ]);
+  const { data: answers, error } = await supabaseAdmin()
+    .from("question_answers")
+    .select("track, subject_id, is_correct, answered_at")
+    .eq("user_email", userEmail)
+    .limit(2000);
+  if (error) console.error("Could not load progress:", error.message);
 
-    console.log(`[DASHBOARD DEBUG]: Found ${masteryResponse.data?.length || 0} rows in database.`);
-
-    if (masteryResponse.data && masteryResponse.data.length > 0) {
-      masteryResponse.data.forEach((row: any) => {
-        const total = row.total_questions || 0;
-        const correct = row.correct_answers || 0;
-        const percentage = total > 0 ? Math.round((correct / total) * 100) : 0;
-        
-        const targetSubjectId = normalizeSubjectId(row.subject_id);
-        const targetTrack = row.track.toLowerCase().trim();
-
-        console.log(` -> DB Row: Track=${targetTrack}, OrigID=${row.subject_id}, CleanID=${targetSubjectId}, Score=${percentage}% (${correct}/${total})`);
-
-        totalCorrect += correct;
-        totalAttempted += total;
-
-        if (targetTrack === "aastu") {
-          const match = aastuSubjects.find((s) => s.id === targetSubjectId);
-          if (match) {
-            match.score = percentage;
-            match.totalQuestions = total; // Acts directly as the progress resume index
-            match.correctAnswers = correct;
-          }
-        } else if (targetTrack === "aau") {
-          const match = aauSubjects.find((s) => s.id === targetSubjectId);
-          if (match) {
-            match.score = percentage;
-            match.totalQuestions = total; // Acts directly as the progress resume index
-            match.correctAnswers = correct;
-          }
-        }
-      });
+  for (const row of answers ?? []) {
+    const subjects = row.track === "aau" ? aauSubjects : aastuSubjects;
+    const match = subjects.find((s) => s.id === normalizeSubjectId(row.subject_id));
+    if (!match) continue;
+    match.totalQuestions += 1;
+    totalAttempted += 1;
+    if (row.is_correct) {
+      match.correctAnswers += 1;
+      totalCorrect += 1;
     }
-
-    if (examLogsResponse.data) {
-      simulatedTakenCount = examLogsResponse.data.length;
-    }
-  } catch (err: any) {
-    console.error("[DASHBOARD ERROR]: Supabase operation failed:", err.message);
+    match.score = Math.round((match.correctAnswers / match.totalQuestions) * 100);
   }
+  streak = studyStreak((answers ?? []).map((row) => row.answered_at));
 
   // Calculate high-fidelity real accuracy across all sections combined
   const overallAccuracy = totalAttempted > 0 ? Math.round((totalCorrect / totalAttempted) * 100) : 0;
 
-  console.log(`[DASHBOARD DEBUG]: Summary -> Total Mastered: ${totalCorrect}, Total Attempted: ${totalAttempted}, Accuracy: ${overallAccuracy}%`);
-  console.log("------------------------------------------------");
-
   const calculatedMetrics: MetricData = {
     overallScore: overallAccuracy, // Dynamic performance metric calculation
-    studyStreak: 3, 
+    studyStreak: streak,
     questionsMastered: totalCorrect,
-    examsTaken: simulatedTakenCount,
+    examsTaken: totalAttempted,
   };
 
   // Automated Diagnostic Engine

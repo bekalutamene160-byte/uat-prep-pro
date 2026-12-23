@@ -1,7 +1,8 @@
 export const dynamic = "force-dynamic";
 
-import { createClient } from "@supabase/supabase-js";
-import { getServerSession } from "next-auth";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { getEmail } from "@/lib/session";
+import { escapeHtml } from "@/lib/rules.mjs";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import Link from "next/link";
@@ -22,146 +23,72 @@ import {
 
 type PlanKey = "bundle" | "aau" | "aastu";
 
-// --- SECURE SERVER ACTION WITH TELEGRAM BOT INTEGRATION ---
-async function processPaymentSubmit(planType: PlanKey, userEmail: string, formData: FormData) {
+async function processPaymentSubmit(planType: PlanKey, formData: FormData) {
   "use server";
-  
-  const refNumber = formData.get("referenceNumber")?.toString().trim();
-  const paymentMethod = formData.get("payment_method")?.toString();
 
-  // Strict guard clause against missing fields
-  if (!refNumber || !paymentMethod || !userEmail) {
+  // Never trust identity or plan from the client: read the session and validate here.
+  const userEmail = await getEmail();
+  if (!userEmail) redirect("/login");
+  if (!["bundle", "aau", "aastu"].includes(planType)) redirect("/checkout?error=missing_fields");
+
+  const refNumber = formData.get("referenceNumber")?.toString().trim().slice(0, 100);
+  const paymentMethod = formData.get("payment_method")?.toString();
+  if (!refNumber || !["cbe", "telebirr"].includes(paymentMethod ?? "")) {
     redirect(`/checkout?plan=${planType}&error=missing_fields`);
   }
 
-  let isSuccess = false;
-  let purchaseId: string | number = "";
-
+  let purchaseId: string | number;
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-    // Utilize service role to bypass RLS boundaries safely for background validation
-    const supabaseKey = (serviceKey && serviceKey.length > 100) ? serviceKey : anonKey;
-
-    if (!supabaseUrl || !supabaseKey) {
-      console.error("[Checkout Server Exception]: Cryptographic API Keys are completely missing.");
-      redirect(`/checkout?plan=${planType}&error=database_error`);
-    }
-
-    const supabase = createClient(supabaseUrl, supabaseKey, {
-      auth: { persistSession: false }
-    });
-
-    const targetTrack = planType.toLowerCase().trim();
-    const cleanEmail = userEmail.toLowerCase().trim();
-
-    // Look for an existing unresolved transaction row
-    const { data: existingPurchase, error: fetchError } = await supabase
+    const db = supabaseAdmin();
+    const { data: existing, error: findError } = await db
       .from("purchases")
       .select("id")
-      .eq("user_email", cleanEmail)
-      .eq("plan_type", targetTrack)
+      .eq("user_email", userEmail)
+      .eq("plan_type", planType)
       .eq("status", "pending")
-      .maybeSingle();
+      .limit(1);
+    if (findError) throw findError;
 
-    if (fetchError) {
-      console.error("[Database Connection Fault - Select]:", fetchError.message);
-      throw fetchError;
-    }
-
-    if (existingPurchase) {
-      // Update existing pending transaction
-      const { error: updateError } = await supabase
-        .from("purchases")
-        .update({
-          payment_method: paymentMethod,
-          transaction_reference: refNumber,
-          status: "pending",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", existingPurchase.id);
-
-      if (updateError) {
-        console.error("[Database Connection Fault - Update]:", updateError.message);
-        throw updateError;
-      }
-      purchaseId = existingPurchase.id;
-    } else {
-      // Create a new pristine transaction record
-      const { data: insertData, error: insertError } = await supabase
-        .from("purchases")
-        .insert([
-          {
-            user_email: cleanEmail,
-            plan_type: targetTrack, 
-            payment_method: paymentMethod,
-            transaction_reference: refNumber,
-            status: "pending",
-            created_at: new Date().toISOString(),
-          }
-        ])
-        .select("id")
-        .single();
-
-      if (insertError) {
-        console.error("[Database Connection Fault - Insert]:", insertError.message);
-        throw insertError;
-      }
-      purchaseId = insertData.id;
-    }
-    
-    isSuccess = true;
-
-  } catch (error: any) {
-    console.error("=== CRITICAL CHECKOUT LIFECYCLE BREAKAGE ===");
-    console.error("Message:", error?.message || error);
-    console.error("============================================");
+    const fields = { payment_method: paymentMethod, transaction_reference: refNumber, status: "pending" };
+    const { data, error } = existing?.length
+      ? await db.from("purchases").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", existing[0].id).select("id").single()
+      : await db.from("purchases").insert({ ...fields, user_email: userEmail, plan_type: planType, created_at: new Date().toISOString() }).select("id").single();
+    if (error) throw error;
+    purchaseId = data.id;
+  } catch (error) {
+    console.error("Checkout failed:", error);
     redirect(`/checkout?plan=${planType}&error=database_error`);
   }
 
-  // SEND TELEGRAM NOTIFICATION TO ADMIN
-  if (isSuccess && purchaseId) {
-    try {
-      const token = process.env.TELEGRAM_BOT_TOKEN;
-      const adminChatId = process.env.TELEGRAM_ADMIN_CHAT_ID; // Ensure this is in your .env file
-
-      if (token && adminChatId) {
-        const message = `🔔 *NEW PAYMENT SUBMISSION*\n\n*Plan:* ${planType.toUpperCase()}\n*User:* ${userEmail}\n*Method:* ${paymentMethod}\n*Ref:* \`${refNumber}\``;
-        
-        const inlineKeyboard = {
-          inline_keyboard: [
-            [
+  // A failed alert must not fail the checkout: the request is already saved and visible in /admin.
+  try {
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
+    if (token && chatId) {
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          parse_mode: "HTML",
+          text: `🔔 <b>NEW PAYMENT SUBMISSION</b>\n\n<b>Plan:</b> ${planType.toUpperCase()}\n<b>User:</b> ${escapeHtml(userEmail)}\n<b>Method:</b> ${paymentMethod}\n<b>Ref:</b> <code>${escapeHtml(refNumber)}</code>`,
+          reply_markup: {
+            inline_keyboard: [[
               { text: "✅ Approve Payment", callback_data: `approve_${purchaseId}` },
-              { text: "❌ Reject", callback_data: `reject_${purchaseId}` }
-            ]
-          ]
-        };
-
-        await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chat_id: adminChatId,
-            text: message,
-            parse_mode: "Markdown",
-            reply_markup: inlineKeyboard
-          }),
-        });
-      }
-    } catch (teleErr) {
-      console.error("Failed to send Telegram message:", teleErr);
-      // We don't redirect to error here because the DB insert succeeded. The admin just didn't get the ping.
+              { text: "❌ Reject", callback_data: `reject_${purchaseId}` },
+            ]],
+          },
+        }),
+      });
+      if (!res.ok) console.error("Telegram alert failed:", await res.text());
     }
-
-    // Purge data caching mechanisms across dynamic test tracks instantly
-    revalidatePath("/exams"); 
-    revalidatePath("/");
-    
-    // Redirect cleanly to the success confirmation state
-    redirect(`/checkout?plan=${planType}&status=success`);
+  } catch (error) {
+    console.error("Telegram alert failed:", error);
   }
+
+  revalidatePath("/exams");
+  revalidatePath("/");
+  redirect(`/checkout?plan=${planType}&status=success`);
 }
 
 type CheckoutPageProps = {
@@ -170,14 +97,13 @@ type CheckoutPageProps = {
 
 export default async function CheckoutPage({ searchParams }: CheckoutPageProps) {
   const params = await searchParams;
-  const session = await getServerSession();
+  const email = await getEmail();
 
   // Route protection framework
-  if (!session?.user?.email) {
+  if (!email) {
     redirect("/login");
   }
 
-  const userEmail = session.user.email.toLowerCase().trim();
   const rawPlan = params.plan?.toLowerCase().trim();
   
   // Strict plan verification map
@@ -190,7 +116,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
   const isSuccessState = params.status === "success";
 
   // Pre-binding layout closures for maximum data integrity execution
-  const boundSubmitAction = processPaymentSubmit.bind(null, selectedPlan, userEmail);
+  const boundSubmitAction = processPaymentSubmit.bind(null, selectedPlan);
 
   const PLAN_DETAILS: Record<PlanKey, { title: string; price: string; tagline: string; description: string; features: string[] }> = {
     bundle: {

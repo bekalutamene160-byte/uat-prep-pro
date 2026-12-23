@@ -1,8 +1,8 @@
 'use server';
 
-import { createClient } from '@supabase/supabase-js';
-import { getServerSession } from 'next-auth';
-import { authOptions } from "@/lib/auth";
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { getEmail } from '@/lib/session';
+import { accessFrom, answerIndex, FREE_LIMIT, TRACKS } from '@/lib/rules.mjs';
 
 export interface Question {
   id: string | number;
@@ -27,295 +27,108 @@ export interface ExamQuestionsResponse {
   error: string | null;
 }
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const supabaseKey = (serviceKey && serviceKey.length > 100) ? serviceKey : anonKey;
+const NO_ACCESS = { hasAAU: false, hasAASTU: false, hasBundle: false, paymentStatus: 'none' as const };
 
-const supabase = (supabaseUrl && supabaseKey) 
-  ? createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } })
-  : null;
+async function loadAccess(email: string | null) {
+  if (!email) return NO_ACCESS;
+  const { data, error } = await supabaseAdmin().from('purchases').select('status, plan_type').eq('user_email', email);
+  if (error) throw error;
+  return accessFrom(data ?? []) as { hasAAU: boolean; hasAASTU: boolean; hasBundle: boolean; paymentStatus: 'none' | 'pending' | 'approved' };
+}
+
+const unlocked = (access: { hasAAU: boolean; hasAASTU: boolean }, target: string) =>
+  target === 'AAU' ? access.hasAAU : access.hasAASTU;
+
+function failure(error: string): ExamQuestionsResponse {
+  return { questions: [], isUnlocked: false, hasPremium: false, paymentStatus: 'none', error };
+}
 
 export async function getExamQuestions(target: string): Promise<ExamQuestionsResponse> {
-  if (!supabase) {
-    return { 
-      questions: [], 
-      isUnlocked: false,
-      hasPremium: false,
-      paymentStatus: 'none',
-      error: "Environment variables are missing." 
-    };
-  }
+  if (!TRACKS.includes(target)) return failure('Unknown exam track.');
 
   try {
-    const session = await getServerSession(authOptions);
-    let hasUnlocked = false;
-    let paymentStatus: 'none' | 'pending' | 'approved' = 'none';
+    const access = await loadAccess(await getEmail());
+    const isUnlocked = unlocked(access, target);
 
-    if (session?.user?.email) {
-      const userEmail = session.user.email.toLowerCase().trim();
-      const currentTarget = target.toLowerCase().trim();
-
-      const { data: purchases } = await supabase
-        .from('purchases')
-        .select('status')
-        .eq('user_email', userEmail)
-        .in('plan_type', [currentTarget, 'bundle']);
-
-      if (purchases && purchases.length > 0) {
-        const approvedStatuses = ['approved', 'success', 'verified', 'completed'];
-        const pendingStatuses = ['pending', 'processing', 'submitted', 'reviewing'];
-        const systemStatuses = purchases.map(p => p.status?.toLowerCase().trim());
-
-        if (systemStatuses.some(status => approvedStatuses.includes(status))) {
-          hasUnlocked = true;
-          paymentStatus = 'approved';
-        } else if (systemStatuses.some(status => pendingStatuses.includes(status))) {
-          paymentStatus = 'pending';
-        }
-      }
-    }
-
-    // Explicitly pulls layout fields from Supabase schema
-    const { data, error } = await supabase
+    const { data, error } = await supabaseAdmin()
       .from('questions')
       .select('id, category, question_text, option_a, option_b, option_c, option_d, correct_answer, explanation, pro_tip, passage_title, passage_text, q_type')
       .eq('exam_target', target)
-      .order('id', { ascending: true }); 
+      .order('id', { ascending: true });
+    if (error) throw error;
+    if (!data?.length) return failure('No questions found.');
 
-    if (error) {
-      console.error("Supabase API Error:", error.message);
-      return { questions: [], isUnlocked: false, hasPremium: false, paymentStatus: 'none', error: error.message };
+    const passages = new Map<string, string>();
+    for (const q of data) {
+      if (q.passage_title && q.passage_text) passages.set(q.passage_title.trim(), q.passage_text);
     }
 
-    if (!data || data.length === 0) {
-      return { questions: [], isUnlocked: false, hasPremium: false, paymentStatus: 'none', error: "No data found" };
-    }
+    const questions: Question[] = data.map((q, index) => {
+      const questionNumber = index + 1;
+      const base = { id: q.id, subject: q.category || 'General', questionNumber };
 
-    // =========================================================================
-    // PRODUCTION SELF-HEALING ENGINE: BOUNDED CONTEXTUAL PASSAGE MAPPING
-    // =========================================================================
-    const resolvedPassages = new Array(data.length).fill(null);
-    const globalPassageTitleMap = new Map<string, string>();
-
-    // 1. Unified Registry Phase: Map every single valid text instance to its title
-    data.forEach((q: any) => {
-      const title = q.passage_title?.toString().trim();
-      const text = q.passage_text?.toString().trim();
-      if (title && text) {
-        globalPassageTitleMap.set(title.toLowerCase(), text);
-      }
-    });
-
-    // 2. Sliding Window Resolution Phase (Isolates clusters & halts infinite bleeding)
-    const uniqueCategories = Array.from(new Set(data.map((q: any) => q.category?.toString().trim().toLowerCase() || "")));
-    const MAX_CLUSTER_SPREAD = 7; // Passages do not bleed past 7 contiguous questions without verification
-
-    uniqueCategories.forEach(cat => {
-      // Forward Scan: Propagates anchor texts down to questions sharing titles or close spacing
-      let currentText = "";
-      let currentTitle = "";
-      let stepsSinceLastAnchor = 0;
-
-      for (let i = 0; i < data.length; i++) {
-        const q = data[i];
-        const itemCat = q.category?.toString().trim().toLowerCase() || "";
-        if (itemCat !== cat) continue;
-
-        const explicitText = q.passage_text?.toString().trim();
-        const explicitTitle = q.passage_title?.toString().trim();
-
-        if (explicitText || explicitTitle) {
-          stepsSinceLastAnchor = 0;
-          if (explicitText) {
-            currentText = explicitText;
-            currentTitle = explicitTitle || currentTitle || "";
-          } else if (explicitTitle) {
-            currentTitle = explicitTitle;
-            currentText = globalPassageTitleMap.get(explicitTitle.toLowerCase()) || "";
-          }
-        } else {
-          stepsSinceLastAnchor++;
-          if (stepsSinceLastAnchor > MAX_CLUSTER_SPREAD) {
-            currentText = "";
-            currentTitle = "";
-          }
-        }
-
-        if (currentText) {
-          resolvedPassages[i] = { text: currentText, title: currentTitle || undefined };
-        }
+      // Locked questions carry no content, so nothing paid reaches the browser.
+      if (!isUnlocked && questionNumber > FREE_LIMIT) {
+        return { ...base, question: '', options: [], correctIndex: -1, explanation: '', proTip: '', isPremium: true };
       }
 
-      // Backward Scan: Catches clusters where the full block text was stored at the end of the chain
-      currentText = "";
-      currentTitle = "";
-      stepsSinceLastAnchor = 0;
-
-      for (let i = data.length - 1; i >= 0; i--) {
-        const q = data[i];
-        const itemCat = q.category?.toString().trim().toLowerCase() || "";
-        if (itemCat !== cat) continue;
-
-        const explicitText = q.passage_text?.toString().trim();
-        const explicitTitle = q.passage_title?.toString().trim();
-
-        if (explicitText || explicitTitle) {
-          stepsSinceLastAnchor = 0;
-          if (explicitText) {
-            currentText = explicitText;
-            currentTitle = explicitTitle || currentTitle || "";
-          } else if (explicitTitle) {
-            currentTitle = explicitTitle;
-            currentText = globalPassageTitleMap.get(explicitTitle.toLowerCase()) || "";
-          }
-        } else {
-          stepsSinceLastAnchor++;
-          if (stepsSinceLastAnchor > MAX_CLUSTER_SPREAD) {
-            currentText = "";
-            currentTitle = "";
-          }
-        }
-
-        if (currentText && !resolvedPassages[i]) {
-          resolvedPassages[i] = { text: currentText, title: currentTitle || undefined };
-        }
-      }
-    });
-
-    // =========================================================================
-    // DATA TRANSLATION LAYER
-    // =========================================================================
-    const formattedQuestions: Question[] = data.map((q: any, index: number) => {
-      const questionNum = index + 1;
-      const isPremium = hasUnlocked ? false : questionNum > 50;
-
-      const cleanAnswer = q.correct_answer?.toString().trim().toLowerCase() || "";
-      let mappedIndex = 0;
-      if (cleanAnswer === "a" || cleanAnswer.endsWith("_a")) mappedIndex = 0;
-      else if (cleanAnswer === "b" || cleanAnswer.endsWith("_b")) mappedIndex = 1;
-      else if (cleanAnswer === "c" || cleanAnswer.endsWith("_c")) mappedIndex = 2;
-      else if (cleanAnswer === "d" || cleanAnswer.endsWith("_d")) mappedIndex = 3;
-
-      const choices = [
-        q.option_a?.toString() || "",
-        q.option_b?.toString() || "",
-        q.option_c?.toString() || "",
-        q.option_d?.toString() || ""
-      ];
-
-      // Absolute resolution cascade: Local fields -> Global Title Map -> Structural Proximity Array
-      const explicitTitle = q.passage_title?.toString().trim() || undefined;
-      let finalPassage = q.passage_text?.toString().trim() || undefined;
-      let finalTitle = explicitTitle;
-
-      if (!finalPassage && explicitTitle && globalPassageTitleMap.has(explicitTitle.toLowerCase())) {
-        finalPassage = globalPassageTitleMap.get(explicitTitle.toLowerCase());
-      } else if (!finalPassage && resolvedPassages[index]) {
-        finalPassage = resolvedPassages[index].text;
-        finalTitle = finalTitle || resolvedPassages[index].title;
-      }
-
-      const cleanType = q.q_type?.toString().trim() || "Standard";
-      const fallBackSubject = questionNum % 2 === 0 ? "Verbal Reasoning" : "Quantitative Aptitude";
-
-      if (!isPremium) {
-        return {
-          id: q.id,
-          subject: q.category || fallBackSubject,
-          question: q.question_text || "",
-          options: choices,
-          correctIndex: mappedIndex,
-          explanation: q.explanation || "Detailed solution available.",
-          proTip: q.pro_tip || "",
-          questionNumber: questionNum,
-          passage: finalPassage,   
-          passageTitle: finalTitle,
-          q_type: cleanType,
-          isPremium: false
-        };
-      }
-
-      // Secure payload scrubbing for premium locked levels
       return {
-        id: q.id,
-        subject: q.category || fallBackSubject,
-        question: q.question_text || "",
-        options: choices,
-        correctIndex: 0, 
-        explanation: "Premium Content Locked", 
-        proTip: "", 
-        questionNumber: questionNum,
-        passage: finalPassage ? "Premium Passage Content Locked" : undefined,
-        passageTitle: finalTitle ? "Premium Content Locked" : undefined,
-        q_type: cleanType,
-        isPremium: true, 
+        ...base,
+        question: q.question_text || '',
+        options: [q.option_a, q.option_b, q.option_c, q.option_d].map((o) => String(o ?? '')),
+        correctIndex: answerIndex(q.correct_answer),
+        explanation: q.explanation || 'No explanation yet.',
+        proTip: q.pro_tip || '',
+        passage: q.passage_text || passages.get(q.passage_title?.trim() ?? ''),
+        passageTitle: q.passage_title || undefined,
+        q_type: q.q_type || 'Standard',
+        isPremium: false,
       };
     });
 
-    return { 
-      questions: formattedQuestions, 
-      isUnlocked: hasUnlocked, 
-      hasPremium: hasUnlocked, 
-      paymentStatus: paymentStatus, 
-      error: null 
-    };
-
-  } catch (err: any) {
-    console.error("Critical server error:", err.message);
-    return { questions: [], isUnlocked: false, hasPremium: false, paymentStatus: 'none', error: err.message };
+    return { questions, isUnlocked, hasPremium: isUnlocked, paymentStatus: access.paymentStatus, error: null };
+  } catch (err) {
+    console.error('getExamQuestions failed:', err);
+    return failure('Could not load questions. Please try again.');
   }
 }
 
-// =========================================================================
-// NEW: SECURE PAYMENT STATUS SYNC FOR CLIENT COMPONENTS
-// =========================================================================
-export async function getUserPaymentStatus() {
-  if (!supabase) {
-    return { hasAAU: false, hasAASTU: false, hasBundle: false, paymentStatus: 'none' };
-  }
-
+/** Grades on the server and stores one row per question, so progress is never overwritten by a new session. */
+export async function submitAnswer(questionId: string | number, choice: number): Promise<{ saved: boolean }> {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.email) {
-      return { hasAAU: false, hasAASTU: false, hasBundle: false, paymentStatus: 'none' };
+    const email = await getEmail();
+    if (!email || !Number.isInteger(choice) || choice < 0 || choice > 3) return { saved: false };
+
+    const db = supabaseAdmin();
+    const { data: q } = await db.from('questions').select('id, exam_target, category, correct_answer').eq('id', questionId).maybeSingle();
+    if (!q) return { saved: false };
+
+    if (!unlocked(await loadAccess(email), q.exam_target)) {
+      const { data: free } = await db.from('questions').select('id').eq('exam_target', q.exam_target).order('id').limit(FREE_LIMIT);
+      if (!free?.some((row) => row.id === q.id)) return { saved: false };
     }
 
-    const userEmail = session.user.email.toLowerCase().trim();
-    const { data: purchases } = await supabase
-      .from('purchases')
-      .select('status, plan_type')
-      .eq('user_email', userEmail);
+    const { error } = await db.from('question_answers').upsert({
+      user_email: email,
+      question_id: String(q.id),
+      track: q.exam_target.toLowerCase(),
+      subject_id: String(q.category ?? 'general').toLowerCase().trim(),
+      is_correct: answerIndex(q.correct_answer) === choice,
+      answered_at: new Date().toISOString(),
+    }, { onConflict: 'user_email,question_id' });
+    if (error) throw error;
+    return { saved: true };
+  } catch (err) {
+    console.error('submitAnswer failed:', err);
+    return { saved: false };
+  }
+}
 
-    if (!purchases || purchases.length === 0) {
-      return { hasAAU: false, hasAASTU: false, hasBundle: false, paymentStatus: 'none' };
-    }
-
-    let hasAAU = false, hasAASTU = false, hasBundle = false;
-    let paymentStatus: 'none' | 'pending' | 'approved' = 'none';
-
-    const approvedStatuses = ['approved', 'success', 'verified', 'completed'];
-    const pendingStatuses = ['pending', 'processing', 'submitted', 'reviewing'];
-
-    for (const p of purchases) {
-      const status = p.status?.toLowerCase().trim();
-      const plan = p.plan_type?.toLowerCase().trim();
-
-      if (approvedStatuses.includes(status)) {
-        paymentStatus = 'approved';
-        if (plan === 'bundle') hasBundle = true;
-        if (plan === 'aau' || hasBundle) hasAAU = true;
-        if (plan === 'aastu' || hasBundle) hasAASTU = true;
-      } else if (pendingStatuses.includes(status)) {
-        if (paymentStatus !== 'approved') {
-          paymentStatus = 'pending';
-        }
-      }
-    }
-
-    return { hasAAU, hasAASTU, hasBundle, paymentStatus };
-  } catch (e) {
-    console.error("Error fetching user payment status:", e);
-    return { hasAAU: false, hasAASTU: false, hasBundle: false, paymentStatus: 'none' };
+export async function getUserPaymentStatus() {
+  try {
+    return await loadAccess(await getEmail());
+  } catch (err) {
+    console.error('Error fetching payment status:', err);
+    return NO_ACCESS;
   }
 }

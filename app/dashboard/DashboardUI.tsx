@@ -97,7 +97,7 @@ export default function DashboardUI({
               Welcome back, {user.name} 👋
             </h1>
             <p className="text-slate-500 text-sm leading-relaxed font-medium">
-              Every question you master brings you one step closer to 6-Kilo or Adama. You're currently viewing your progress for the{" "}
+              Every question you master brings you one step closer to 6-Kilo or Adama. You&apos;re currently viewing your progress for the{" "}
               <span className="text-blue-600 font-extrabold px-1.5 py-0.5 rounded-md bg-blue-50 border border-blue-100">{activeTab.toUpperCase()} Track</span>. Keep the momentum going!
             </p>
           </div>
@@ -149,12 +149,12 @@ export default function DashboardUI({
 
           <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-3 hover:shadow-md hover:-translate-y-0.5 transition-all">
             <div className="flex justify-between items-center text-slate-400">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Mocks Taken</span>
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Answered</span>
               <ClipboardList className="h-4 w-4 text-purple-500" />
             </div>
             <div className="space-y-0.5">
               <span className="text-3xl font-black text-slate-900">{metrics.examsTaken}</span>
-              <span className="text-[10px] text-slate-400 block font-bold">Full practice tests</span>
+              <span className="text-[10px] text-slate-400 block font-bold">Questions attempted</span>
             </div>
           </div>
         </div>
@@ -257,8 +257,8 @@ export default function DashboardUI({
                   <div className="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center mx-auto border border-slate-100">
                     <HelpCircle className="h-6 w-6 text-slate-300" />
                   </div>
-                  <p className="text-sm text-slate-600 font-bold">Let's start your journey!</p>
-                  <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">Take a few practice questions in this track, and we'll give you personalized tips on where to focus next.</p>
+                  <p className="text-sm text-slate-600 font-bold">Let&apos;s start your journey!</p>
+                  <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">Take a few practice questions in this track, and we&apos;ll give you personalized tips on where to focus next.</p>
                 </div>
               ) : (
                 <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1 scrollbar-thin">
@@ -300,7 +300,7 @@ export default function DashboardUI({
               <Rocket className="h-3 w-3 text-blue-300" /> Keep the Momentum
             </span>
             <p className="text-sm sm:text-base text-slate-200 max-w-lg font-medium leading-relaxed">
-              Every problem you solve sharpens your mind for exam day. Don't stop now—jump back in and secure your spot at AAU or AASTU.
+              Every problem you solve sharpens your mind for exam day. Don&apos;t stop now—jump back in and secure your spot at AAU or AASTU.
             </p>
           </div>
           <Link 

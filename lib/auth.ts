@@ -1,7 +1,6 @@
-// lib/auth.ts
-import { NextAuthOptions } from "next-auth";
+import type { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
-import { supabase } from "@/lib/supabase";
+import { supabaseAdmin } from "./supabaseAdmin";
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -13,15 +12,10 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async signIn({ user }) {
       if (!user.email) return false;
-      
-      await supabase.from("users").upsert([
-        {
-          email: user.email,
-          name: user.name,
-        },
-      ]);
+      const { error } = await supabaseAdmin().from("users").upsert([{ email: user.email, name: user.name }]);
+      if (error) console.error("Could not save user:", error.message);
       return true;
     },
   },
-  secret: process.env.NEXTAUTH_SECRET, // Ensures tokens encode cleanly in-memory
+  secret: process.env.NEXTAUTH_SECRET,
 };

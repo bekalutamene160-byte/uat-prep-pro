@@ -4,8 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { 
   BrainCircuit, Sparkles, Target, Zap, ArrowRight, CheckCircle2, 
-  Lightbulb, BookOpen, ShieldCheck, Flame, X, GraduationCap, Trophy, HelpCircle,
-  Send, BookMarked, CalendarCheck, LifeBuoy, Info, Star, Users, Clock, ChevronDown
+  ShieldCheck, Flame, X, GraduationCap, HelpCircle,
+  Send, BookMarked, CalendarCheck, LifeBuoy, Info, Star, ChevronDown
 } from "lucide-react";
 // Adjust this import path if your action file is located elsewhere
 import { getUserPaymentStatus } from "@/app/exams/actions";
@@ -91,7 +91,7 @@ export default function LandingPage() {
     },
     {
       q: "What if I am preparing for both AAU and AASTU?",
-      a: "We highly recommend the 'Ultimate Premium Bundle'. It unlocks all 830+ questions, giving you complete access to both the Aptitude and STEM tracks, maximizing your chances of admission wherever you end up."
+      a: "We highly recommend the 'Ultimate Premium Bundle'. It unlocks all 770+ questions, giving you complete access to both the Aptitude and STEM tracks, maximizing your chances of admission wherever you end up."
     },
     {
       q: "Do you really offer Telegram support?",
@@ -183,7 +183,7 @@ export default function LandingPage() {
       <main className="relative z-10 max-w-7xl mx-auto px-6 pt-20 pb-28">
         <div className="max-w-4xl mx-auto text-center space-y-8 [perspective:1000px]">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-300 text-[10px] font-black uppercase tracking-[0.2em] animate-[float_4s_ease-in-out_infinite]">
-            <Sparkles className="h-4 w-4" /> 830+ Secrets to Cracking the UAT Unlocked
+            <Sparkles className="h-4 w-4" /> 770+ Secrets to Cracking the UAT Unlocked
           </div>
           
           <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black text-white tracking-tighter leading-[1.05] [transform:rotateX(5deg)]">
@@ -194,7 +194,7 @@ export default function LandingPage() {
           </h1>
 
           <p className="text-slate-400 text-base sm:text-lg max-w-2xl mx-auto font-medium leading-relaxed">
-            Every late night, every sacrificed weekend—it all comes down to this moment. The UAT is ruthless, but you are not alone. We’ve decoded the 460+ advanced AAU aptitude puzzles and 370+ brutal AASTU STEM questions into clear, step-by-step masterpieces. Don&apos;t guess your way through. Know the way.
+            Every late night, every sacrificed weekend—it all comes down to this moment. The UAT is ruthless, but you are not alone. We’ve decoded the 420+ advanced AAU aptitude puzzles and 340+ brutal AASTU STEM questions into clear, step-by-step masterpieces. Don&apos;t guess your way through. Know the way.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
@@ -243,7 +243,7 @@ export default function LandingPage() {
           {/* Trust Stats Bar */}
           <div className="grid grid-cols-3 gap-4 max-w-2xl mx-auto pt-16">
             <div className="text-center p-4 rounded-2xl border border-slate-800 bg-slate-950/40 backdrop-blur-sm [transform:translateZ(10px)]">
-              <div className="text-2xl sm:text-3xl font-black text-white">830+</div>
+              <div className="text-2xl sm:text-3xl font-black text-white">770+</div>
               <div className="text-[10px] sm:text-xs text-slate-500 uppercase tracking-wider font-bold mt-1">Problems Solved</div>
             </div>
             <div className="text-center p-4 rounded-2xl border border-purple-900/50 bg-purple-950/20 backdrop-blur-sm [transform:translateZ(30px)] shadow-xl shadow-purple-900/10">
@@ -262,13 +262,13 @@ export default function LandingPage() {
           {[
             { 
               title: "Decoding the AAU Maze", 
-              desc: "Verbal, Analytical, Quantitative. We break down the 460+ most mind-bending problems into logical poetry. Every solution comes with deep explanations and pro-tips so you never freeze on exam day.", 
+              desc: "Verbal, Analytical, Quantitative. We break down the 420+ most mind-bending problems into logical poetry. Every solution comes with deep explanations and pro-tips so you never freeze on exam day.", 
               icon: BrainCircuit,
               color: "purple"
             },
             { 
               title: "Engineering Your AASTU/ASTU Destiny", 
-              desc: "Biology, Physics, Math, Chemistry, English. 370+ advanced trials waiting for you. We don't just give answers; we rewire your brain to think like a top 1% student with step-by-step derivations.", 
+              desc: "Biology, Physics, Math, Chemistry, English. 340+ advanced trials waiting for you. We don't just give answers; we rewire your brain to think like a top 1% student with step-by-step derivations.", 
               icon: Target,
               color: "blue"
             },
@@ -299,7 +299,7 @@ export default function LandingPage() {
           {[
             { step: "01", title: "Choose Your Track", desc: "Select AAU, AASTU, or the Ultimate Bundle based on your university goals.", icon: Target },
             { step: "02", title: "Pay via Telebirr", desc: "Complete the secure payment and submit your transaction reference.", icon: ShieldCheck },
-            { step: "03", title: "Unlock & Conquer", desc: "Get instant access to 830+ questions, deep explanations, and Telegram support.", icon: Zap }
+            { step: "03", title: "Unlock & Conquer", desc: "Get instant access to 770+ questions, deep explanations, and Telegram support.", icon: Zap }
           ].map((item, i) => (
             <div key={i} className="relative p-8 bg-slate-900/40 backdrop-blur-sm border border-slate-800 rounded-3xl group hover:[transform:translateZ(30px)] transition-all [transform-style:preserve-3d]">
               <span className="absolute top-4 right-6 text-5xl font-black text-slate-800/50 group-hover:text-purple-900/30 transition-colors">{item.step}</span>
@@ -391,7 +391,7 @@ export default function LandingPage() {
               </div>
 
               <ul className="space-y-3 text-xs text-slate-300 font-medium pt-4 border-t border-slate-800">
-                <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-purple-400 shrink-0 mt-0.5" /> 460+ Highly Advanced AAU Problems</li>
+                <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-purple-400 shrink-0 mt-0.5" /> 420+ Highly Advanced AAU Problems</li>
                 <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-purple-400 shrink-0 mt-0.5" /> Deep Explanations & Pro Tips for Every Step</li>
                 <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-purple-400 shrink-0 mt-0.5" /> Smart Simulator & Error Tracking Engine</li>
               </ul>
@@ -432,14 +432,14 @@ export default function LandingPage() {
               </span>
               <h3 className="text-lg font-black text-white">The ASTU/AASTU Blueprint</h3>
               <p className="text-slate-400 text-xs sm:text-sm leading-relaxed font-medium">
-                Your dream of becoming an engineer or scientist starts here. Dominate the 5 core subjects with 370+ advanced trials.
+                Your dream of becoming an engineer or scientist starts here. Dominate the 5 core subjects with 340+ advanced trials.
               </p>
               <div className="text-4xl font-black text-white pt-2">
                 199(limited time offer) <span className="text-xs font-bold text-slate-500">ETB</span>
               </div>
               
               <ul className="space-y-3 text-xs text-slate-300 font-medium pt-4 border-t border-slate-800">
-                <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" /> 370+ Problems: English, Bio, Physics, Math, Chem</li>
+                <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" /> 340+ Problems: English, Bio, Physics, Math, Chem</li>
                 <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" /> Deep Explanations & Pro Tips for Every Problem</li>
                 <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" /> Weakness Spotting & Diagnostic Tracker</li>
               </ul>
@@ -490,7 +490,7 @@ export default function LandingPage() {
               </div>
 
               <ul className="space-y-3 text-xs text-slate-700 font-semibold pt-4 border-t border-slate-100">
-                <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" /> 830+ Total Problems (AAU + AASTU)</li>
+                <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" /> 770+ Total Problems (AAU + AASTU)</li>
                 <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" /> Weekly Telegram Tests & Daily Support</li>
                 <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" /> Real Exam Admission Guides & Free Books</li>
                 <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" /> Premium Priority Support & Updates</li>

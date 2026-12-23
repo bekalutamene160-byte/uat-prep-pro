@@ -3,13 +3,13 @@
 import { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { getExamQuestions } from "./actions";
+import { getExamQuestions, submitAnswer } from "./actions";
 import { 
   Clock, 
-  CheckCircle2, 
+  
   ArrowRight, 
   Sparkles, 
-  Lock, 
+  
   ChevronLeft, 
   ChevronRight,
   Flag, 
@@ -42,7 +42,6 @@ interface Question {
 
 interface ExamMeta {
   target: string;
-  totalCount: number;
   freeLimit: number;
   title: string;
 }
@@ -52,14 +51,12 @@ const GET_EXAM_META = (slug: string): ExamMeta => {
   if (lower.includes("aastu") || lower.includes("astu")) {
     return {
       target: "AASTU",
-      totalCount: 374,
       freeLimit: 50,
       title: "AASTU / ASTU Entrance Examination",
     };
   }
   return {
     target: "AAU",
-    totalCount: 461,
     freeLimit: 50,
     title: "AAU UAT University Admission Test",
   };
@@ -100,7 +97,6 @@ function AdvancedExamEngineCore() {
 
   // Telemetry Timers
   const [totalTime, setTotalTime] = useState(0);
-  const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [isExamFinished, setIsExamFinished] = useState(false);
   const [syncStatus, setSyncStatus] = useState<"idle" | "saving" | "success" | "error">("idle");
 
@@ -122,7 +118,6 @@ function AdvancedExamEngineCore() {
         setIsUnlocked(true);
       }
       
-      setIsTimerRunning(true);
     } catch (err: unknown) {
       console.error("Critical Engine Exception:", err);
       setError(err instanceof Error ? err.message : "Failed to compile the interactive testing suite.");
@@ -132,21 +127,10 @@ function AdvancedExamEngineCore() {
   }, [meta.target]);
 
   useEffect(() => {
+    // Loads data on mount; later state updates follow the server response.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchExamQuestions();
   }, [fetchExamQuestions]);
-
-  // Native Global Clock Loop
-  useEffect(() => {
-    let clockTicker: NodeJS.Timeout | null = null;
-    if (isTimerRunning && !isExamFinished && !loading) {
-      clockTicker = setInterval(() => {
-        setTotalTime((prev) => prev + 1);
-      }, 1000);
-    }
-    return () => {
-      if (clockTicker) clearInterval(clockTicker);
-    };
-  }, [isTimerRunning, isExamFinished, loading]);
 
   const currentQ = questions[currentIndex] || null;
   const isCurrentSubmitted = !!submittedQuestions[currentIndex];
@@ -154,14 +138,22 @@ function AdvancedExamEngineCore() {
   const isFlagged = !!flaggedQuestions[currentIndex];
   const isGuess = !!confidenceGuesses[currentIndex];
 
-  // Freeze clock during locked phases or completed question reviews
+  // The clock runs only while an open, unanswered question is on screen.
+  const isLocked = !isUnlocked && (currentQ?.isPremium === true || currentIndex >= meta.freeLimit);
+  const isTimerRunning = !loading && !!currentQ && !isLocked && !isCurrentSubmitted && !isExamFinished;
+
+  // Native Global Clock Loop
   useEffect(() => {
-    if (!currentQ || (!isUnlocked && (currentQ.isPremium || currentIndex >= meta.freeLimit)) || isCurrentSubmitted || isExamFinished) {
-      setIsTimerRunning(false);
-    } else {
-      setIsTimerRunning(true);
+    let clockTicker: NodeJS.Timeout | null = null;
+    if (isTimerRunning) {
+      clockTicker = setInterval(() => {
+        setTotalTime((prev) => prev + 1);
+      }, 1000);
     }
-  }, [currentIndex, isCurrentSubmitted, currentQ, isExamFinished, isUnlocked, meta.freeLimit]);
+    return () => {
+      if (clockTicker) clearInterval(clockTicker);
+    };
+  }, [isTimerRunning]);
 
   // Handle Response Selection
   const handleSelectOption = useCallback((optionIdx: number) => {
@@ -171,61 +163,20 @@ function AdvancedExamEngineCore() {
     setUserAnswers((prev) => ({ ...prev, [currentIndex]: optionIdx }));
   }, [currentIndex, isCurrentSubmitted, currentQ, meta.freeLimit, isUnlocked]);
 
-  // Sync Telemetry Pipeline to Next.js App Route
-  const syncProgressToDashboard = useCallback(async (updatedAnswers: Record<number, number>) => {
-    if (!currentQ) return;
+  // Save the answer; the server grades it.
+  const handleSubmitAnswer = useCallback(async () => {
+    if (selectedOption === undefined || isCurrentSubmitted || !currentQ) return;
+
+    setSubmittedQuestions((prev) => ({ ...prev, [currentIndex]: true }));
     setSyncStatus("saving");
 
-    const targetSubject = currentQ.subject ? currentQ.subject.toLowerCase().trim() : "general";
-    const trackParam = meta.target.toLowerCase();
-
-    let subjectCorrect = 0;
-    let subjectTotal = 0;
-
-    questions.forEach((q, idx) => {
-      if (q.subject && q.subject.toLowerCase().trim() === targetSubject) {
-        if (updatedAnswers[idx] !== undefined) {
-          subjectTotal++;
-          if (updatedAnswers[idx] === q.correctIndex) {
-            subjectCorrect++;
-          }
-        }
-      }
-    });
-
     try {
-      const response = await fetch("/dashboard/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          track: trackParam,
-          subjectId: targetSubject,
-          correctAnswers: subjectCorrect,
-          totalQuestions: subjectTotal,
-        }),
-      });
-
-      if (response.ok) {
-        setSyncStatus("success");
-      } else {
-        setSyncStatus("error");
-      }
-    } catch (err) {
+      const { saved } = await submitAnswer(currentQ.id, selectedOption);
+      setSyncStatus(saved ? "success" : "error");
+    } catch {
       setSyncStatus("error");
-      console.error("Telemetry link exception dropped:", err);
     }
-  }, [currentQ, questions, meta.target]);
-
-  // Verify and Commit Response State
-  const handleSubmitAnswer = useCallback(async () => {
-    if (selectedOption === undefined || isCurrentSubmitted) return;
-    
-    setSubmittedQuestions((prev) => ({ ...prev, [currentIndex]: true }));
-    setIsTimerRunning(false);
-
-    const freshAnswers = { ...userAnswers, [currentIndex]: selectedOption };
-    await syncProgressToDashboard(freshAnswers);
-  }, [currentIndex, selectedOption, isCurrentSubmitted, userAnswers, syncProgressToDashboard]);
+  }, [currentIndex, currentQ, selectedOption, isCurrentSubmitted]);
 
   // Navigation Controllers
   const jumpToQuestion = useCallback((targetIndex: number) => {
@@ -303,7 +254,7 @@ function AdvancedExamEngineCore() {
   const freeTierScoreMetrics = useMemo(() => {
     let correct = 0;
     let attempted = 0;
-    const boundary = Math.min(questions.length, meta.freeLimit);
+    const boundary = isUnlocked ? questions.length : Math.min(questions.length, meta.freeLimit);
     for (let i = 0; i < boundary; i++) {
       if (userAnswers[i] !== undefined) {
         attempted++;
@@ -317,7 +268,7 @@ function AdvancedExamEngineCore() {
       attempted,
       accuracy: attempted > 0 ? Math.round((correct / attempted) * 100) : 0
     };
-  }, [questions, userAnswers, meta.freeLimit]);
+  }, [questions, userAnswers, isUnlocked, meta.freeLimit]);
 
   if (loading) {
     return (
@@ -368,22 +319,22 @@ function AdvancedExamEngineCore() {
             </div>
             
             <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 px-4 py-1.5 text-[11px] font-black uppercase tracking-widest text-blue-400 border border-blue-500/20">
-              Diagnostic Milestone Reached
+              {isUnlocked ? "Exam Complete" : "Diagnostic Milestone Reached"}
             </span>
             
             <h1 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl leading-tight">
               Foundations Evaluated. <br/>Now, Orbit the Competition.
             </h1>
             <p className="mt-3 text-sm text-slate-400 max-w-md mx-auto leading-relaxed">
-              You have completed the structural trial segment for the <span className="text-white font-semibold">{meta.title}</span>. Let's look at your core parameters:
+              {isUnlocked ? "You have completed the" : "You have completed the structural trial segment for the"} <span className="text-white font-semibold">{meta.title}</span>. Let&apos;s look at your core parameters:
             </p>
           </div>
 
           <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4 relative z-10">
             <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 text-center backdrop-blur-sm">
-              <span className="text-[10px] font-black tracking-wider uppercase text-slate-500 block">Trial Base Score</span>
+              <span className="text-[10px] font-black tracking-wider uppercase text-slate-500 block">{isUnlocked ? "Score" : "Trial Base Score"}</span>
               <p className="mt-2 text-4xl font-black text-white tracking-tight">
-                {freeTierScoreMetrics.score} <span className="text-lg text-slate-600 font-bold">/ {meta.freeLimit}</span>
+                {freeTierScoreMetrics.score} <span className="text-lg text-slate-600 font-bold">/ {freeTierScoreMetrics.attempted}</span>
               </p>
               <div className="mt-2 flex items-center justify-center gap-1 text-xs text-emerald-400 font-bold">
                 <TrendingUp className="h-3.5 w-3.5" />
@@ -400,13 +351,16 @@ function AdvancedExamEngineCore() {
             </div>
           </div>
 
+          {!isUnlocked && (
           <div className="mt-6 p-4 rounded-xl bg-slate-950/60 border border-slate-800/60 text-center relative z-10">
             <p className="text-xs text-slate-400 leading-relaxed">
-              💡 <span className="text-slate-200 font-semibold">Competitive Reality Check:</span> High-stakes admission testing rewards strategic pacing as much as content knowledge. The remaining <span className="text-blue-400 font-bold">{meta.totalCount - meta.freeLimit} high-yield problems</span> contain advanced questions, exact mock formulas, and structural variations missing from generic guides.
+              💡 <span className="text-slate-200 font-semibold">Competitive Reality Check:</span> High-stakes admission testing rewards strategic pacing as much as content knowledge. The remaining <span className="text-blue-400 font-bold">{questions.length - meta.freeLimit} high-yield problems</span> contain advanced questions, exact mock formulas, and structural variations missing from generic guides.
             </p>
           </div>
+          )}
 
           <div className="mt-8 space-y-3 relative z-10">
+            {!isUnlocked && (
             <Link
               href={`/checkout?plan=${meta.target.toLowerCase()}`}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-4 font-black text-white shadow-xl shadow-blue-600/20 hover:from-blue-500 hover:to-indigo-500 transition-all text-sm group"
@@ -414,6 +368,7 @@ function AdvancedExamEngineCore() {
               <span>Unlock Complete Premium Suite Package</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <Link
@@ -455,6 +410,9 @@ function AdvancedExamEngineCore() {
                   <span className="inline-flex items-center gap-1 text-[9px] text-slate-500 font-bold">
                     <Loader2 className="h-2.5 w-2.5 animate-spin text-blue-500" /> Streaming Telemetry...
                   </span>
+                )}
+                {syncStatus === "error" && (
+                  <span className="text-[9px] text-amber-400 font-bold">Not saved</span>
                 )}
                 {syncStatus === "success" && (
                   <span className="text-[9px] text-emerald-400 font-bold animate-pulse">
@@ -743,6 +701,13 @@ function AdvancedExamEngineCore() {
   );
 }
 
+// Remount when the track changes, so answers and unlock state never carry over.
+function ExamByTrack() {
+  const searchParams = useSearchParams();
+  const track = searchParams.get("track") || searchParams.get("exam") || "";
+  return <AdvancedExamEngineCore key={track.toLowerCase()} />;
+}
+
 export default function ExamPage() {
   return (
     <Suspense 
@@ -753,7 +718,7 @@ export default function ExamPage() {
         </div>
       }
     >
-      <AdvancedExamEngineCore />
+      <ExamByTrack />
     </Suspense>
   );
 }

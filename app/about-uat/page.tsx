@@ -244,7 +244,7 @@ export default function AboutUATPage() {
                 </div>
                 <div className="mt-4 p-4 bg-blue-950/30 border border-blue-800/40 rounded-xl flex items-start gap-3">
                   <AlertCircle className="h-5 w-5 text-blue-400 shrink-0 mt-0.5" />
-                  <p className="text-blue-200 text-xs sm:text-sm font-medium"><b>Verified Insight:</b> The questions are not simple recall. They test application. You will be given complex, multi-step problems that require you to synthesize formulas. Exposing yourself to 370+ highly advanced problems with deep explanations is the only way to build the pattern recognition needed to pass.</p>
+                  <p className="text-blue-200 text-xs sm:text-sm font-medium"><b>Verified Insight:</b> The questions are not simple recall. They test application. You will be given complex, multi-step problems that require you to synthesize formulas. Exposing yourself to 340+ highly advanced problems with deep explanations is the only way to build the pattern recognition needed to pass.</p>
                 </div>
               </div>
 
@@ -345,7 +345,7 @@ export default function AboutUATPage() {
         {/* CTA FOOTER */}
         <div className="mt-16 text-center space-y-6">
           <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">Ready to Conquer Your Exam?</h3>
-          <p className="text-slate-400 text-sm max-w-lg mx-auto">Don&apos;t leave your future to chance. Get access to 830+ advanced problems, deep explanations, and pro tips.</p>
+          <p className="text-slate-400 text-sm max-w-lg mx-auto">Don&apos;t leave your future to chance. Get access to 770+ advanced problems, deep explanations, and pro tips.</p>
           <Link 
             href="/#pricing" 
             className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-sm px-10 py-5 rounded-2xl shadow-2xl shadow-purple-600/40 transition-all hover:scale-[1.02]"

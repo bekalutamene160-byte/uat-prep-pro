@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
-import { createClient } from "@supabase/supabase-js";
-import { getServerSession } from "next-auth";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { getEmail, isAdmin } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import Link from "next/link";
@@ -11,35 +11,30 @@ import {
   CheckCircle, 
   XCircle, 
   User, 
-  Filter, 
+  
   Layers,
   Search
 } from "lucide-react";
 
+// Not exported, so it is not a callable endpoint. It re-checks the role on every call.
+async function setStatus(purchaseId, status) {
+  const email = await getEmail();
+  if (!email || !(await isAdmin(email))) throw new Error("Unauthorized");
+  const { error } = await supabaseAdmin()
+    .from("purchases")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", purchaseId)
+    .eq("status", "pending");
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin");
+}
+
 export default async function AdminDashboard({ searchParams }) {
-  const session = await getServerSession();
+  const userEmail = await getEmail();
+  if (!userEmail) redirect("/login");
+  if (!(await isAdmin(userEmail))) redirect("/");
 
-  if (!session || !session.user || !session.user.email) {
-    redirect("/login");
-  }
-
-  const userEmail = session.user.email.toLowerCase().trim();
-
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
-
-  // 1. STRICT SECURITY ROLE CHECK
-  const { data: roleData } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("email", userEmail)
-    .single();
-
-  if (!roleData || roleData.role !== "admin") {
-    redirect("/"); 
-  }
+  const supabase = supabaseAdmin();
 
   // 2. READ LIVE FILTER STATE FROM URL (?view=all or default to pending)
   const resolvedSearchParams = await searchParams;
@@ -69,39 +64,14 @@ export default async function AdminDashboard({ searchParams }) {
     .select("*", { count: "exact", head: true })
     .eq("status", "pending");
 
-  // 4. BULLETPROOF SERVER ACTIONS
   async function approveTransaction(formData) {
     "use server";
-    const purchaseId = formData.get("purchaseId");
-    
-    const supabaseAdmin = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY 
-    );
-
-    await supabaseAdmin
-      .from("purchases")
-      .update({ status: "approved" })
-      .eq("id", purchaseId);
-
-    revalidatePath("/admin");
+    await setStatus(formData.get("purchaseId"), "approved");
   }
 
   async function rejectTransaction(formData) {
     "use server";
-    const purchaseId = formData.get("purchaseId");
-    
-    const supabaseAdmin = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY
-    );
-
-    await supabaseAdmin
-      .from("purchases")
-      .update({ status: "rejected" })
-      .eq("id", purchaseId);
-
-    revalidatePath("/admin");
+    await setStatus(formData.get("purchaseId"), "rejected");
   }
 
   return (

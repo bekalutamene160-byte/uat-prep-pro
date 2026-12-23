@@ -1,113 +1,86 @@
-// scripts/ingest-all.js
+// Syncs data/question-bank into the Supabase "questions" table.
+//   node scripts/ingest-all.js           preview only, changes nothing
+//   node scripts/ingest-all.js --apply   back up the table, then apply
+// Existing rows keep their ids, so saved student progress stays linked.
 const { loadEnvConfig } = require('@next/env');
 loadEnvConfig(process.cwd());
 const { createClient } = require('@supabase/supabase-js');
 const fs = require('fs');
 const path = require('path');
 
-// 1. Initialize Supabase client
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const TARGETS = ['AASTU', 'AAU'];
+const dir = path.join(__dirname, '../data/question-bank');
 
-if (!supabaseUrl || !supabaseServiceKey) {
-  console.error("❌ Error: Missing environment variables in .env.local!");
-  process.exit(1);
+function toRow(q) {
+  const answer = String(q.correct_answer ?? '').trim().toUpperCase().replace('OPTION_', '');
+  return {
+    exam_target: q.exam_target, category: q.category || 'General', tier: q.tier || 'Free',
+    question_text: q.question_text || '', option_a: q.option_a || '', option_b: q.option_b || '',
+    option_c: q.option_c || '', option_d: q.option_d || '', correct_answer: answer,
+    explanation: q.explanation || '', pro_tip: q.pro_tip || '',
+    passage_title: q.passage_title || null, passage_text: q.passage_text || null, q_type: q.q_type || 'Standard',
+  };
 }
 
-const supabase = createClient(supabaseUrl, supabaseServiceKey);
+const textKey = (r) => `${r.exam_target}|${String(r.question_text).trim().toLowerCase()}`;
+const fullKey = (r) => `${textKey(r)}|${['a', 'b', 'c', 'd'].map((x) => String(r[`option_${x}`]).trim().toLowerCase()).sort().join('|')}`;
 
-// Helper function to safely format correct_answer to match your DB ('A', 'B', 'C', 'D')
-function formatAnswer(ans) {
-  if (!ans) return 'A';
-  let clean = String(ans).trim().toUpperCase();
-  if (clean.startsWith('OPTION_')) {
-    clean = clean.replace('OPTION_', ''); // Converts 'option_a' to 'A'
+async function main() {
+  const { NEXT_PUBLIC_SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key } = process.env;
+  if (!url || !key) throw new Error('Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.local');
+  const db = createClient(url, key, { auth: { persistSession: false } });
+
+  // Both files are required: a missing file must never delete that track.
+  const rows = ['aastu', 'aau']
+    .flatMap((f) => JSON.parse(fs.readFileSync(path.join(dir, `${f}_exam_questions.json`), 'utf8')))
+    .map(toRow);
+  const invalid = rows.filter((r) => !TARGETS.includes(r.exam_target) || !['A', 'B', 'C', 'D'].includes(r.correct_answer));
+  if (invalid.length) throw new Error(`${invalid.length} rows have an invalid track or answer`);
+  if (TARGETS.some((t) => !rows.some((r) => r.exam_target === t))) throw new Error('A track has no questions');
+
+  const existing = [];
+  for (let from = 0; ; from += 500) {
+    const { data, error } = await db.from('questions').select('*').in('exam_target', TARGETS).order('id').range(from, from + 499);
+    if (error) throw error;
+    existing.push(...data);
+    if (data.length < 500) break;
   }
-  return clean;
-}
 
-async function startIngestion() {
-  try {
-    let combinedQuestions = [];
+  // Match exact questions first, then same text (for corrected options).
+  const unused = new Set(existing);
+  const match = (row, keyOf) => {
+    for (const old of unused) if (keyOf(old) === keyOf(row)) { unused.delete(old); return old; }
+  };
+  const pairs = rows.map((row) => ({ row, old: match(row, fullKey) }));
+  for (const pair of pairs) pair.old ??= match(pair.row, textKey);
+  const updates = pairs.filter((p) => p.old);
+  const inserts = pairs.filter((p) => !p.old).map((p) => p.row);
+  const deletes = [...unused].map((r) => r.id);
+  console.log(`Database: ${existing.length} rows. Update ${updates.length}, insert ${inserts.length}, delete ${deletes.length}.`);
 
-    // 2. Read AASTU File
-    const aastuPath = path.join(__dirname, '../aastu_exam_questions.json');
-    if (fs.existsSync(aastuPath)) {
-      const aastuData = JSON.parse(fs.readFileSync(aastuPath, 'utf8'));
-      combinedQuestions = combinedQuestions.concat(aastuData);
-      console.log(`📦 Loaded ${aastuData.length} questions from AASTU JSON.`);
-    } else {
-      console.log("⚠️ AASTU JSON file not found in root.");
-    }
+  if (!process.argv.includes('--apply')) return console.log('Preview only. Run again with --apply to make these changes.');
 
-    // 3. Read AAU File
-    const aauPath = path.join(__dirname, '../aau_exam_questions.json');
-    if (fs.existsSync(aauPath)) {
-      const aauData = JSON.parse(fs.readFileSync(aauPath, 'utf8'));
-      combinedQuestions = combinedQuestions.concat(aauData);
-      console.log(`📦 Loaded ${aauData.length} questions from AAU JSON.`);
-    } else {
-      console.log("⚠️ AAU JSON file not found in root.");
-    }
+  const backup = path.join(dir, `backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  fs.writeFileSync(backup, JSON.stringify(existing, null, 2));
+  console.log(`Backup written to ${backup}`);
 
-    if (combinedQuestions.length === 0) {
-      console.error("❌ No data found to upload. Exiting.");
-      process.exit(1);
-    }
-
-    // 4. Sanitize and format data to perfectly match your production table columns
-    console.log("🧼 Cleaning data and aligning fields...");
-    const cleanRows = combinedQuestions.map((q) => {
-      return {
-        exam_target: q.exam_target || "AAU",
-        category: q.category || "General",
-        tier: q.tier || "Free",
-        question_text: q.question_text || "",
-        option_a: q.option_a || "",
-        option_b: q.option_b || "",
-        option_c: q.option_c || "",
-        option_d: q.option_d || "",
-        correct_answer: formatAnswer(q.correct_answer),
-        explanation: q.explanation || "",
-        pro_tip: q.pro_tip || "",
-        
-        // SMART FIX: Map the passage fields so they aren't stripped out
-        passage_title: q.passage_title || null,
-        passage_text: q.passage_text || null,
-        q_type: q.q_type || "Standard"
-      };
-    });
-
-    // 5. Clear out old entries for these two specific targets
-    console.log("🧹 Clearing old database rows for AASTU and AAU...");
-    const { error: deleteError } = await supabase
-      .from('questions')
-      .delete()
-      .in('exam_target', ['AASTU', 'AAU']);
-
-    if (deleteError) throw deleteError;
-
-    // 6. Upload data in safe batches of 50 to prevent network dropouts
-    const chunkSize = 50;
-    console.log(`🚀 Uploading ${cleanRows.length} total questions to Supabase...`);
-    
-    for (let i = 0; i < cleanRows.length; i += chunkSize) {
-      const chunk = cleanRows.slice(i, i + chunkSize);
-      const { error: insertError } = await supabase
-        .from('questions')
-        .insert(chunk);
-
-      if (insertError) {
-        console.error(`❌ Batch failed at index ${i}:`, insertError.message);
-        throw insertError;
-      }
-      console.log(`✅ Uploaded rows ${i + 1} to ${Math.min(i + chunkSize, cleanRows.length)}`);
-    }
-
-    console.log("\n🎉 Clean Ingestion Complete! Both AAU and AASTU data are safely live with passages populated.");
-  } catch (err) {
-    console.error("💥 Ingestion stopped due to a critical error:", err.message);
+  // Deletes come last, so a failure part way never leaves the bank empty.
+  for (const { row, old } of updates) {
+    const { error } = await db.from('questions').update(row).eq('id', old.id);
+    if (error) throw error;
   }
+  for (let i = 0; i < inserts.length; i += 50) {
+    const { error } = await db.from('questions').insert(inserts.slice(i, i + 50));
+    if (error) throw error;
+  }
+  for (let i = 0; i < deletes.length; i += 100) {
+    const { error } = await db.from('questions').delete().in('id', deletes.slice(i, i + 100));
+    if (error) throw error;
+  }
+  console.log('Done.');
 }
 
-startIngestion();
+main().catch((error) => {
+  console.error('Stopped:', error.message);
+  process.exitCode = 1;
+});

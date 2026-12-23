@@ -2,22 +2,25 @@
   "name": "uat-prep-pro",
   "version": "0.1.0",
   "private": true,
+  "engines": { "node": ">=20.9" },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test tests/rules.test.mjs tests/ai.test.mjs",
+    "questions:check": "node scripts/ingest-all.js",
+    "questions:apply": "node scripts/ingest-all.js --apply",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@supabase/auth-helpers-nextjs": "^0.15.0",
-    "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.106.1",
-    "axios": "^1.16.1",
     "lucide-react": "^1.16.0",
-    "next": "16.2.6",
-    "next-auth": "^4.24.14",
+    "next": "^16.5.3",
+    "next-auth": "^4.24.15",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -25,7 +28,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.2.6",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
