@@ -2,7 +2,9 @@
 
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { getEmail } from '@/lib/session';
-import { accessFrom, answerIndex, FREE_LIMIT, TRACKS } from '@/lib/rules.mjs';
+import { answerIndex, FREE_LIMIT, normalizeSubjectId, TRACKS } from '@/lib/rules.mjs';
+import { loadAccess, unlocked, canAccessQuestion, NO_ACCESS } from '@/lib/access';
+import { tutorEnabled } from '@/lib/ai/client';
 
 export interface Question {
   id: string | number;
@@ -23,31 +25,21 @@ export interface ExamQuestionsResponse {
   questions: Question[];
   isUnlocked: boolean;
   hasPremium: boolean;
+  tutorEnabled?: boolean;
   paymentStatus: 'none' | 'pending' | 'approved'; 
   error: string | null;
 }
-
-const NO_ACCESS = { hasAAU: false, hasAASTU: false, hasBundle: false, paymentStatus: 'none' as const };
-
-async function loadAccess(email: string | null) {
-  if (!email) return NO_ACCESS;
-  const { data, error } = await supabaseAdmin().from('purchases').select('status, plan_type').eq('user_email', email);
-  if (error) throw error;
-  return accessFrom(data ?? []) as { hasAAU: boolean; hasAASTU: boolean; hasBundle: boolean; paymentStatus: 'none' | 'pending' | 'approved' };
-}
-
-const unlocked = (access: { hasAAU: boolean; hasAASTU: boolean }, target: string) =>
-  target === 'AAU' ? access.hasAAU : access.hasAASTU;
 
 function failure(error: string): ExamQuestionsResponse {
   return { questions: [], isUnlocked: false, hasPremium: false, paymentStatus: 'none', error };
 }
 
-export async function getExamQuestions(target: string): Promise<ExamQuestionsResponse> {
+export async function getExamQuestions(target: string, filter: { subject?: string; mistakes?: boolean } = {}): Promise<ExamQuestionsResponse> {
   if (!TRACKS.includes(target)) return failure('Unknown exam track.');
 
   try {
-    const access = await loadAccess(await getEmail());
+    const email = await getEmail();
+    const access = await loadAccess(email);
     const isUnlocked = unlocked(access, target);
 
     const { data, error } = await supabaseAdmin()
@@ -86,7 +78,23 @@ export async function getExamQuestions(target: string): Promise<ExamQuestionsRes
       };
     });
 
-    return { questions, isUnlocked, hasPremium: isUnlocked, paymentStatus: access.paymentStatus, error: null };
+    // Practice sets hold only questions this student may see, numbered from 1.
+    let list = questions;
+    if (filter.subject || filter.mistakes) {
+      list = questions.filter((q) => !q.isPremium);
+      if (filter.subject) list = list.filter((q) => normalizeSubjectId(q.subject) === filter.subject);
+      if (filter.mistakes) {
+        if (!email) return failure('Sign in to review your mistakes.');
+        const wrong = await supabaseAdmin().from('question_answers').select('question_id').eq('user_email', email).eq('is_correct', false);
+        if (wrong.error) throw wrong.error;
+        const ids = new Set((wrong.data ?? []).map((row) => String(row.question_id)));
+        list = list.filter((q) => ids.has(String(q.id)));
+      }
+      if (!list.length) return failure(filter.mistakes ? 'No mistakes to review here. Nice work!' : 'No questions for this subject in your current plan.');
+      list = list.map((q, i) => ({ ...q, questionNumber: i + 1 }));
+    }
+
+    return { questions: list, isUnlocked, hasPremium: isUnlocked, paymentStatus: access.paymentStatus, tutorEnabled: tutorEnabled(), error: null };
   } catch (err) {
     console.error('getExamQuestions failed:', err);
     return failure('Could not load questions. Please try again.');
@@ -103,10 +111,7 @@ export async function submitAnswer(questionId: string | number, choice: number):
     const { data: q } = await db.from('questions').select('id, exam_target, category, correct_answer').eq('id', questionId).maybeSingle();
     if (!q) return { saved: false };
 
-    if (!unlocked(await loadAccess(email), q.exam_target)) {
-      const { data: free } = await db.from('questions').select('id').eq('exam_target', q.exam_target).order('id').limit(FREE_LIMIT);
-      if (!free?.some((row) => row.id === q.id)) return { saved: false };
-    }
+    if (!(await canAccessQuestion(email, q))) return { saved: false };
 
     const { error } = await db.from('question_answers').upsert({
       user_email: email,

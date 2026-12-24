@@ -8,10 +8,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/rules.test.mjs tests/ai.test.mjs",
+    "test": "node --test tests/rules.test.mjs tests/ai.test.mjs tests/insights.test.mjs",
     "questions:check": "node scripts/ingest-all.js",
     "questions:apply": "node scripts/ingest-all.js --apply",
-    "typecheck": "tsc --noEmit"
+    "questions:pull": "node scripts/ingest-all.js --pull",
+    "ai:check": "node scripts/ai-check.mjs",
+    "ai:verify": "node scripts/verify-questions.mjs",
+    "typecheck": "node scripts/clean-types.mjs && next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.1",

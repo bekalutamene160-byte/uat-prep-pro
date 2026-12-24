@@ -86,6 +86,7 @@ export default async function AdminDashboard({ searchParams }) {
               <span className="text-xs font-black uppercase tracking-widest text-blue-400">System Control</span>
             </div>
             <h1 className="text-3xl font-black tracking-tight">UAT Verification Dashboard</h1>
+            <Link href="/admin/reviews" className="inline-block mt-2 text-sm font-bold text-blue-400 underline">Question reviews</Link>
             <p className="text-slate-400 text-sm mt-1 font-medium">
               Manage incoming student transactions for AAU and AASTU/ASTU prep access.
             </p>

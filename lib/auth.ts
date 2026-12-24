@@ -7,6 +7,8 @@ export const authOptions: NextAuthOptions = {
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID ?? "",
       clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+      // The default 3.5 s is too short on slow connections.
+      httpOptions: { timeout: 20000 },
     }),
   ],
   callbacks: {

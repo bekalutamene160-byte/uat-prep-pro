@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getExamQuestions, submitAnswer } from "./actions";
+import AiTutor from "@/components/AiTutor";
+import { useSession } from "next-auth/react";
 import { 
   Clock, 
   
@@ -74,6 +76,8 @@ function AdvancedExamEngineCore() {
     "";
 
   const meta = useMemo(() => GET_EXAM_META(examId), [examId]);
+  const subject = searchParams.get("subject") || undefined;
+  const mistakes = searchParams.get("mode") === "mistakes";
 
   // Core Functional States
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -97,6 +101,8 @@ function AdvancedExamEngineCore() {
 
   // Telemetry Timers
   const [totalTime, setTotalTime] = useState(0);
+  const [tutorOn, setTutorOn] = useState(false);
+  const { status: authStatus } = useSession();
   const [isExamFinished, setIsExamFinished] = useState(false);
   const [syncStatus, setSyncStatus] = useState<"idle" | "saving" | "success" | "error">("idle");
 
@@ -105,13 +111,14 @@ function AdvancedExamEngineCore() {
     try {
       setLoading(true);
       setError(null);
-      const response = await getExamQuestions(meta.target);
+      const response = await getExamQuestions(meta.target, { subject, mistakes });
 
       if (response.error) throw new Error(response.error);
       if (!response.questions || response.questions.length === 0) {
         throw new Error(`No testing items retrieved for structural target: ${meta.target}`);
       }
 
+      setTutorOn(Boolean(response.tutorEnabled));
       setQuestions(response.questions);
       
       if (response.isUnlocked || response.hasPremium) {
@@ -124,7 +131,7 @@ function AdvancedExamEngineCore() {
     } finally {
       setLoading(false);
     }
-  }, [meta.target]);
+  }, [meta.target, subject, mistakes]);
 
   useEffect(() => {
     // Loads data on mount; later state updates follow the server response.
@@ -139,7 +146,7 @@ function AdvancedExamEngineCore() {
   const isGuess = !!confidenceGuesses[currentIndex];
 
   // The clock runs only while an open, unanswered question is on screen.
-  const isLocked = !isUnlocked && (currentQ?.isPremium === true || currentIndex >= meta.freeLimit);
+  const isLocked = !isUnlocked && currentQ?.isPremium === true;
   const isTimerRunning = !loading && !!currentQ && !isLocked && !isCurrentSubmitted && !isExamFinished;
 
   // Native Global Clock Loop
@@ -158,10 +165,10 @@ function AdvancedExamEngineCore() {
   // Handle Response Selection
   const handleSelectOption = useCallback((optionIdx: number) => {
     if (isCurrentSubmitted) return;
-    if (!isUnlocked && (currentQ?.isPremium || currentIndex >= meta.freeLimit)) return;
+    if (isLocked) return;
     
     setUserAnswers((prev) => ({ ...prev, [currentIndex]: optionIdx }));
-  }, [currentIndex, isCurrentSubmitted, currentQ, meta.freeLimit, isUnlocked]);
+  }, [currentIndex, isCurrentSubmitted, isLocked]);
 
   // Save the answer; the server grades it.
   const handleSubmitAnswer = useCallback(async () => {
@@ -278,7 +285,7 @@ function AdvancedExamEngineCore() {
           <div className="h-12 w-12 animate-spin rounded-2xl border-4 border-blue-500 border-t-transparent shadow-xl"></div>
         </div>
         <p className="mt-6 text-xs font-black tracking-widest uppercase text-slate-400 animate-pulse">
-          Compiling Simulator Pipeline...
+          Loading questions...
         </p>
       </div>
     );
@@ -291,10 +298,10 @@ function AdvancedExamEngineCore() {
           <div className="h-14 w-14 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mx-auto mb-4">
             <X className="h-6 w-6 text-rose-400" />
           </div>
-          <h2 className="text-xl font-extrabold text-white tracking-tight">System Exception</h2>
+          <h2 className="text-xl font-extrabold text-white tracking-tight">Nothing to show</h2>
           <p className="mt-3 text-sm text-slate-400 leading-relaxed">{error}</p>
           <button
-            onClick={() => router.push("/exams")}
+            onClick={() => router.push("/dashboard")}
             className="mt-6 w-full rounded-xl bg-slate-800 py-3.5 font-bold text-sm text-white hover:bg-slate-700 border border-slate-700 transition-all"
           >
             Return to Core Catalog
@@ -304,7 +311,7 @@ function AdvancedExamEngineCore() {
     );
   }
 
-  const isFreeTierExceeded = !isUnlocked && (currentIndex >= meta.freeLimit || currentQ?.isPremium === true);
+  const isFreeTierExceeded = isLocked;
 
   if ((isFreeTierExceeded && !isUnlocked) || isExamFinished) {
     return (
@@ -319,42 +326,42 @@ function AdvancedExamEngineCore() {
             </div>
             
             <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 px-4 py-1.5 text-[11px] font-black uppercase tracking-widest text-blue-400 border border-blue-500/20">
-              {isUnlocked ? "Exam Complete" : "Diagnostic Milestone Reached"}
+              {isUnlocked ? "Exam Complete" : "Free questions completed"}
             </span>
             
             <h1 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl leading-tight">
-              Foundations Evaluated. <br/>Now, Orbit the Competition.
+              Your results
             </h1>
             <p className="mt-3 text-sm text-slate-400 max-w-md mx-auto leading-relaxed">
-              {isUnlocked ? "You have completed the" : "You have completed the structural trial segment for the"} <span className="text-white font-semibold">{meta.title}</span>. Let&apos;s look at your core parameters:
+              {isUnlocked ? "You have completed the" : "You have reached the end of the free questions for the"} <span className="text-white font-semibold">{meta.title}</span>. 
             </p>
           </div>
 
           <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4 relative z-10">
             <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 text-center backdrop-blur-sm">
-              <span className="text-[10px] font-black tracking-wider uppercase text-slate-500 block">{isUnlocked ? "Score" : "Trial Base Score"}</span>
+              <span className="text-[10px] font-black tracking-wider uppercase text-slate-500 block">{isUnlocked ? "Score" : "Free question score"}</span>
               <p className="mt-2 text-4xl font-black text-white tracking-tight">
                 {freeTierScoreMetrics.score} <span className="text-lg text-slate-600 font-bold">/ {freeTierScoreMetrics.attempted}</span>
               </p>
               <div className="mt-2 flex items-center justify-center gap-1 text-xs text-emerald-400 font-bold">
                 <TrendingUp className="h-3.5 w-3.5" />
-                <span>{freeTierScoreMetrics.accuracy}% Target Convergence</span>
+                <span>{freeTierScoreMetrics.accuracy}% correct</span>
               </div>
             </div>
 
             <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 text-center backdrop-blur-sm">
-              <span className="text-[10px] font-black tracking-wider uppercase text-slate-500 block">Time Metrics Committed</span>
+              <span className="text-[10px] font-black tracking-wider uppercase text-slate-500 block">Time spent</span>
               <p className="mt-2 text-4xl font-black text-indigo-400 tracking-tight">
                 {formatTime(totalTime)}
               </p>
-              <span className="mt-2 block text-xs text-slate-500 font-semibold">Active Assessment Processing Time</span>
+              <span className="mt-2 block text-xs text-slate-500 font-semibold">On unanswered questions</span>
             </div>
           </div>
 
-          {!isUnlocked && (
+          {!isUnlocked && questions.length > meta.freeLimit && (
           <div className="mt-6 p-4 rounded-xl bg-slate-950/60 border border-slate-800/60 text-center relative z-10">
             <p className="text-xs text-slate-400 leading-relaxed">
-              💡 <span className="text-slate-200 font-semibold">Competitive Reality Check:</span> High-stakes admission testing rewards strategic pacing as much as content knowledge. The remaining <span className="text-blue-400 font-bold">{questions.length - meta.freeLimit} high-yield problems</span> contain advanced questions, exact mock formulas, and structural variations missing from generic guides.
+              <span className="text-blue-400 font-bold">{questions.length - meta.freeLimit} more questions</span> with explanations are available with full access.
             </p>
           </div>
           )}
@@ -365,7 +372,7 @@ function AdvancedExamEngineCore() {
               href={`/checkout?plan=${meta.target.toLowerCase()}`}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-4 font-black text-white shadow-xl shadow-blue-600/20 hover:from-blue-500 hover:to-indigo-500 transition-all text-sm group"
             >
-              <span>Unlock Complete Premium Suite Package</span>
+              <span>Unlock full access</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
             )}
@@ -376,7 +383,7 @@ function AdvancedExamEngineCore() {
                 className="flex items-center justify-center gap-2 rounded-xl bg-slate-900 border border-slate-800 py-3.5 font-bold text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition-all"
               >
                 <Sliders className="h-4 w-4 text-slate-400" />
-                <span>Analyze Dashboard Analytics</span>
+                <span>Open dashboard</span>
               </Link>
               
               <Link
@@ -384,7 +391,7 @@ function AdvancedExamEngineCore() {
                 className="flex items-center justify-center gap-2 rounded-xl bg-slate-900 border border-slate-800 py-3.5 font-bold text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition-all"
               >
                 <Home className="h-4 w-4 text-slate-400" />
-                <span>Back to Hub Selection</span>
+                <span>Back to practice</span>
               </Link>
             </div>
           </div>
@@ -404,19 +411,19 @@ function AdvancedExamEngineCore() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[9px] font-black uppercase tracking-widest text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
-                  {meta.target} Pipeline {isUnlocked && "• Premium Active"}
+                  {meta.target} {subject ? "subject practice" : mistakes ? "mistake review" : "practice"} {isUnlocked && "• Premium Active"}
                 </span>
                 {syncStatus === "saving" && (
                   <span className="inline-flex items-center gap-1 text-[9px] text-slate-500 font-bold">
-                    <Loader2 className="h-2.5 w-2.5 animate-spin text-blue-500" /> Streaming Telemetry...
+                    <Loader2 className="h-2.5 w-2.5 animate-spin text-blue-500" /> Saving...
                   </span>
                 )}
                 {syncStatus === "error" && (
-                  <span className="text-[9px] text-amber-400 font-bold">Not saved</span>
+                  <span className="text-[9px] text-amber-400 font-bold">{authStatus === "unauthenticated" ? "Sign in to save progress" : "Not saved"}</span>
                 )}
                 {syncStatus === "success" && (
                   <span className="text-[9px] text-emerald-400 font-bold animate-pulse">
-                    ✓ States Synchronized
+                    ✓ Saved
                   </span>
                 )}
               </div>
@@ -437,7 +444,7 @@ function AdvancedExamEngineCore() {
               className="bg-slate-900 hover:bg-slate-800 border border-slate-800 p-2 rounded-xl text-slate-300 transition-all flex items-center gap-1.5 text-xs font-bold px-3"
             >
               <GridIcon className="h-4 w-4 text-slate-400" />
-              <span className="hidden sm:inline">Index Matrix</span>
+              <span className="hidden sm:inline">All questions</span>
             </button>
           </div>
         </div>
@@ -485,7 +492,7 @@ function AdvancedExamEngineCore() {
           </div>
 
           <div className="space-y-6">
-            {/* Contextual Reading Comprehension Passage Container */}
+            {/* Reading passage */}
             {currentQ?.passage && (
               <div className="bg-slate-950/70 border border-slate-800/80 rounded-[1.75rem] p-5 sm:p-6 mb-6 max-h-[320px] overflow-y-auto backdrop-blur-xl custom-scrollbar shadow-inner">
                 <h3 className="text-xs font-black uppercase tracking-widest text-blue-400 mb-3 flex items-center gap-2 sticky top-0 bg-slate-950/10 py-0.5 backdrop-blur-sm">
@@ -546,6 +553,14 @@ function AdvancedExamEngineCore() {
               })}
             </div>
 
+            {tutorOn && currentQ && !isLocked && (
+              <AiTutor
+                key={`${currentQ.id}-${isCurrentSubmitted}`}
+                questionId={currentQ.id}
+                choice={isCurrentSubmitted ? (selectedOption ?? -1) : -1}
+              />
+            )}
+
             {!isCurrentSubmitted && (
               <div className="hidden md:flex justify-center gap-6 pt-4 text-[10px] font-bold uppercase tracking-wider text-slate-600">
                 <span>⌨️ Keys [A, B, C, D] to select</span>
@@ -558,7 +573,7 @@ function AdvancedExamEngineCore() {
               <div className="mt-8 space-y-4 pt-6 border-t border-slate-900">
                 <div className="bg-gradient-to-r from-slate-950/80 via-slate-900/60 to-slate-950/80 border border-slate-800/80 p-6 rounded-[1.75rem] shadow-xl relative overflow-hidden backdrop-blur-xl">
                   <h4 className="text-xs font-black uppercase tracking-widest text-emerald-400 flex items-center gap-2">
-                    <Layers className="h-4 w-4" /> Deep Dive & Conceptual Logic
+                    <Layers className="h-4 w-4" /> Explanation
                   </h4>
                   <p className="mt-3 text-sm font-medium text-slate-300 luminal-relaxed tracking-wide font-sans">
                     {currentQ?.explanation}
@@ -568,7 +583,7 @@ function AdvancedExamEngineCore() {
                 {currentQ?.proTip && (
                   <div className="bg-gradient-to-r from-slate-950 via-indigo-950/20 to-slate-950 border border-indigo-900/30 p-6 rounded-[1.75rem] shadow-xl relative overflow-hidden backdrop-blur-xl">
                     <h4 className="text-xs font-black uppercase tracking-widest text-indigo-400 flex items-center gap-2">
-                      <Sparkles className="h-4 w-4" /> Strategic Competitive Advantage
+                      <Sparkles className="h-4 w-4" /> Pro tip
                     </h4>
                     <p className="mt-3 text-sm font-medium text-slate-300 leading-relaxed tracking-wide font-sans italic">
                       {currentQ?.proTip}
@@ -595,7 +610,7 @@ function AdvancedExamEngineCore() {
               disabled={selectedOption === undefined || syncStatus === "saving"}
               className="px-6 sm:px-10 py-3.5 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-900 disabled:border-slate-800 text-white rounded-2xl font-black text-xs sm:text-sm tracking-wide transition-all disabled:opacity-40 border border-transparent shadow-lg shadow-blue-600/10"
             >
-              Verify Response
+              Check answer
             </button>
           ) : (
             <div className="h-10 shrink-0"></div>
@@ -606,7 +621,7 @@ function AdvancedExamEngineCore() {
               onClick={() => setIsExamFinished(true)}
               className="px-5 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl font-black text-xs sm:text-sm tracking-wide transition-all shadow-lg shadow-emerald-500/10"
             >
-              Finish Suite
+              Finish
             </button>
           ) : (
             <button
@@ -625,8 +640,8 @@ function AdvancedExamEngineCore() {
           <div className="bg-slate-900 border border-slate-800 w-full max-w-2xl rounded-[2.5rem] p-6 shadow-2xl relative flex flex-col max-h-[85vh]">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
               <div>
-                <h3 className="text-sm font-black text-white uppercase tracking-wider">Navigate Examination Set</h3>
-                <p className="text-[11px] text-slate-500 font-semibold mt-0.5">Click any operational square to jump contexts</p>
+                <h3 className="text-sm font-black text-white uppercase tracking-wider">All questions</h3>
+                <p className="text-[11px] text-slate-500 font-semibold mt-0.5">Select a number to jump to it</p>
               </div>
               <button onClick={() => setIsGridOpen(false)} className="text-slate-500 hover:text-white p-2 hover:bg-slate-800 rounded-xl transition-all">
                 <X className="h-5 w-5" />
@@ -704,8 +719,7 @@ function AdvancedExamEngineCore() {
 // Remount when the track changes, so answers and unlock state never carry over.
 function ExamByTrack() {
   const searchParams = useSearchParams();
-  const track = searchParams.get("track") || searchParams.get("exam") || "";
-  return <AdvancedExamEngineCore key={track.toLowerCase()} />;
+  return <AdvancedExamEngineCore key={searchParams.toString()} />;
 }
 
 export default function ExamPage() {
@@ -714,7 +728,7 @@ export default function ExamPage() {
       fallback={
         <div className="flex h-screen flex-col items-center justify-center bg-slate-950 text-white">
           <div className="h-12 w-12 animate-spin rounded-2xl border-4 border-blue-500 border-t-transparent shadow-xl"></div>
-          <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-400">Loading Exam Engine...</p>
+          <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-400">Loading...</p>
         </div>
       }
     >

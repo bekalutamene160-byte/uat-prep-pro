@@ -1,1 +1,27 @@
 @import "tailwindcss";
+
+/* Home page motion and 3D */
+.reveal { transition: opacity .7s ease, transform .7s ease; }
+.reveal-wait { opacity: 0; transform: translateY(36px) scale(.97); }
+.tilt { transition: transform .2s ease-out; transform-style: preserve-3d; }
+.scene { perspective: 1100px; }
+.stage { transform-style: preserve-3d; animation: sway 12s ease-in-out infinite alternate; }
+.cube { position: absolute; width: 74px; height: 74px; transform-style: preserve-3d; animation: spin 14s linear infinite; }
+.cube span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(168,85,247,.6); background: #3b1670; backface-visibility: hidden; font-weight: 900; color: #e9d5ff; border-radius: 12px; }
+.cube span:nth-child(1) { transform: translateZ(37px); }
+.cube span:nth-child(2) { transform: rotateY(180deg) translateZ(37px); }
+.cube span:nth-child(3) { transform: rotateY(90deg) translateZ(37px); }
+.cube span:nth-child(4) { transform: rotateY(-90deg) translateZ(37px); }
+.cube span:nth-child(5) { transform: rotateX(90deg) translateZ(37px); }
+.cube span:nth-child(6) { transform: rotateX(-90deg) translateZ(37px); }
+.ring { position: absolute; inset: 4%; border-radius: 50%; border: 1px dashed rgba(129,140,248,.35); transform: rotateX(72deg) translateZ(-40px); animation: orbit 20s linear infinite; }
+.float { animation: bob 6s ease-in-out infinite; }
+.grid-floor { position: absolute; left: -20%; right: -20%; bottom: 0; height: 45%; background-image: linear-gradient(rgba(139,92,246,.16) 1px, transparent 1px), linear-gradient(90deg, rgba(139,92,246,.16) 1px, transparent 1px); background-size: 44px 44px; transform: perspective(420px) rotateX(62deg); transform-origin: bottom; animation: floor 4s linear infinite; mask-image: linear-gradient(transparent, black); }
+.shine { background: linear-gradient(100deg, #c084fc, #818cf8, #60a5fa, #f0abfc, #c084fc); background-size: 250% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 7s linear infinite; }
+@keyframes sway { from { transform: rotateY(-12deg) rotateX(6deg); } to { transform: rotateY(10deg) rotateX(-3deg); } }
+@keyframes spin { to { transform: rotateX(360deg) rotateY(720deg); } }
+@keyframes orbit { to { transform: rotateX(72deg) translateZ(-40px) rotateZ(360deg); } }
+@keyframes bob { 50% { translate: 0 -14px; } }
+@keyframes floor { to { background-position: 0 44px, 44px 0; } }
+@keyframes shine { to { background-position: 250% center; } }
+@media (prefers-reduced-motion: reduce) { .stage, .cube, .ring, .float, .grid-floor, .shine { animation: none; } }

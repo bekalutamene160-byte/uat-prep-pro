@@ -2,7 +2,7 @@
 
 export default function TelegramContact() {
   return (
-    <div className="fixed right-4 top-1/2 -translate-y-1/2 z-50 flex flex-col gap-3.5 pointer-events-none">
+    <div className="fixed right-3 bottom-3 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 z-40 flex flex-row sm:flex-col gap-2 sm:gap-3.5 pointer-events-none">
       
       {/* Item 1: The Automated Exam Bot */}
       <a 

@@ -120,26 +120,20 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
 
   const PLAN_DETAILS: Record<PlanKey, { title: string; price: string; tagline: string; description: string; features: string[] }> = {
     bundle: {
-      title: "Master Premium Pass (All-Track Bundle)",
-      price: "449 ETB",
-      tagline: "The Ultimate Preparation Suite",
-      description: "Complete access to both AAU and AASTU/ASTU track question banks.",
-      features: ["830+ Exam Questions", "Both AAU & AASTU Tracks", "Deep formula derivations", "Priority Telegram access"]
+      title: "All-Track Bundle", price: "449 ETB", tagline: "AAU and AASTU/ASTU",
+      description: "Full access to both question banks.",
+      features: ["Over 700 questions with explanations", "Timed mock exams and mistake review", "AI tutor and AI study coach", "Telegram support"],
     },
     aau: {
-      title: "AAU Track Premium Pass",
-      price: "299 ETB",
-      tagline: "Targeted AAU Prep",
-      description: "Full access to the professional UAT format covering Aptitude and English.",
-      features: ["460+ AAU Specific Questions", "Aptitude & English Focus", "Time-tracked simulation", "Community mock quizzes"]
+      title: "AAU Pass", price: "299 ETB", tagline: "AAU UAT preparation",
+      description: "Full access to Verbal, Analytical and Quantitative questions.",
+      features: ["Over 400 AAU questions with explanations", "Timed mock exams and mistake review", "AI tutor and AI study coach"],
     },
     aastu: {
-      title: "AASTU / ASTU STEM Pass",
-      price: "199 ETB",
-      tagline: "Targeted STEM Prep",
-      description: "Full access to the 5-Subject STEM evaluation catalog.",
-      features: ["370+ STEM Specific Questions", "Complex calculation breakdowns", "Time-tracked simulation", "Topic analytics"]
-    }
+      title: "AASTU / ASTU Pass", price: "199 ETB", tagline: "STEM preparation",
+      description: "Full access to the five STEM subjects.",
+      features: ["Over 300 questions: Maths, Physics, Chemistry, Biology, English", "Timed mock exams and mistake review", "AI tutor and AI study coach"],
+    },
   };
 
   const currentPlan = PLAN_DETAILS[selectedPlan];
