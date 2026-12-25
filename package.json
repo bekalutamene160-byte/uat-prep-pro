@@ -8,10 +8,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/rules.test.mjs tests/ai.test.mjs tests/insights.test.mjs",
+    "test": "node --test tests/rules.test.mjs tests/ai.test.mjs tests/insights.test.mjs tests/chat.test.mjs",
     "questions:check": "node scripts/ingest-all.js",
     "questions:apply": "node scripts/ingest-all.js --apply",
     "questions:pull": "node scripts/ingest-all.js --pull",
+    "ai:eval": "node scripts/ai-eval.mjs",
     "ai:check": "node scripts/ai-check.mjs",
     "ai:verify": "node scripts/verify-questions.mjs",
     "typecheck": "node scripts/clean-types.mjs && next typegen && tsc --noEmit"

@@ -25,3 +25,29 @@
 @keyframes floor { to { background-position: 0 44px, 44px 0; } }
 @keyframes shine { to { background-position: 250% center; } }
 @media (prefers-reduced-motion: reduce) { .stage, .cube, .ring, .float, .grid-floor, .shine { animation: none; } }
+
+/* Printing the study report: keep only the report and the elements that contain it */
+@media print {
+  body:has(#study-report) :not(:has(#study-report)):not(#study-report):not(#study-report *) { display: none !important; }
+  html:has(#study-report), body:has(#study-report), body:has(#study-report) :has(#study-report) { background: #fff !important; border: 0 !important; box-shadow: none !important; margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+  #study-report, #study-report * { color: #000 !important; }
+  #study-report { background: #fff !important; border: 0; margin: 0 !important; }
+  #study-report .no-print { display: none; }
+}
+
+/* Draggable subject ring */
+.orbit-stage { perspective: 1000px; --orbit-radius: 330px; }
+.orbit-ring { transform-style: preserve-3d; width: 0; height: 0; }
+.orbit-card { position: absolute; width: 210px; height: 190px; left: -105px; top: -95px; backface-visibility: hidden; }
+@media (max-width: 640px) {
+  .orbit-stage { --orbit-radius: 190px; }
+  .orbit-card { width: 120px; height: 130px; left: -60px; top: -65px; }
+}
+
+/* Data flowing through the AI pipeline, and the subject ticker */
+.flow { position: relative; overflow: hidden; }
+.flow::after { content: ""; position: absolute; left: -40%; top: 0; height: 2px; width: 40%; background: linear-gradient(90deg, transparent, #c084fc, transparent); animation: flow 3s linear infinite; }
+.marquee { display: flex; width: max-content; animation: marquee 30s linear infinite; }
+@keyframes flow { to { left: 100%; } }
+@keyframes marquee { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .flow::after, .marquee { animation: none; } }

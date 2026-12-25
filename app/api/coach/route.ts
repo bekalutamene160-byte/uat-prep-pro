@@ -1,5 +1,5 @@
-import { askTutor, tutorDailyLimit, tutorEnabled } from "@/lib/ai/client";
-import { coachPrompt, COACH_SYSTEM } from "@/lib/insights.mjs";
+import { askJson, tutorDailyLimit, tutorEnabled } from "@/lib/ai/client";
+import { buildReportFacts, writeReport } from "@/lib/ai/report.mjs";
 import { loadInsights } from "@/lib/progress";
 import { getEmail } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -22,8 +22,8 @@ export async function POST(request: Request) {
     if (error) throw error;
     if (!allowed) return fail(429, "Daily AI limit reached. Try again tomorrow.");
     // Only statistics are sent to the model: no name or email.
-    const { text } = await askTutor(COACH_SYSTEM, coachPrompt(track, stats, insights.streak));
-    return Response.json({ advice: text.slice(0, 3000) });
+    const report = await writeReport(buildReportFacts(track, stats, insights.streak), askJson);
+    return Response.json({ report });
   } catch (error) {
     console.error("Coach failed:", error instanceof Error ? error.message : error);
     return fail(502, "The AI coach is unavailable right now.");

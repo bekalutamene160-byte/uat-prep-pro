@@ -3,15 +3,19 @@
 import { useState } from "react";
 import { signIn, useSession } from "next-auth/react";
 import { Sparkles } from "lucide-react";
+import AiChat from "./AiChat";
 
 type State = { status: "idle" | "loading" | "done" | "error"; text: string; verified?: boolean };
 
 /** choice is -1 until the student has submitted an answer: the AI then gives a hint only. */
-export default function AiTutor({ questionId, choice }: { questionId: string | number; choice: number }) {
+export default function AiTutor({ questionId, choice, premium = false }: { questionId: string | number; choice: number; premium?: boolean }) {
   const { status: session } = useSession();
-  const [state, setState] = useState<State>({ status: "idle", text: "" });
+  const [stored, setStored] = useState<State & { key?: string }>({ status: "idle", text: "" });
   const [reported, setReported] = useState<"no" | "yes" | "failed">("no");
   const hint = choice === -1;
+  const key = `${questionId}-${hint}`;
+  const state: State = stored.key === key ? stored : { status: "idle", text: "" };
+  const setState = (next: State) => setStored({ ...next, key });
   const signedOut = session !== "authenticated";
 
   const post = (url: string) =>
@@ -36,8 +40,8 @@ export default function AiTutor({ questionId, choice }: { questionId: string | n
   }
 
   return (
-    // Enter on these buttons must press the button, not trigger the exam's "next question" shortcut.
-    <div onKeyDown={(e) => e.key === "Enter" && e.stopPropagation()} className="bg-purple-950/30 border border-purple-500/40 p-5 rounded-[1.75rem]">
+    // Keys typed or pressed inside this panel must not trigger the exam's keyboard shortcuts.
+    <div onKeyDown={(e) => (e.key === "Enter" || e.target instanceof HTMLInputElement) && e.stopPropagation()} className="bg-purple-950/30 border border-purple-500/40 p-5 rounded-[1.75rem]">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h4 className="flex items-center gap-2 text-sm font-black text-purple-300">
@@ -69,6 +73,7 @@ export default function AiTutor({ questionId, choice }: { questionId: string | n
           </button>
         </div>
       )}
+      <AiChat key={String(questionId)} questionId={questionId} choice={choice} premium={premium} />
     </div>
   );
 }

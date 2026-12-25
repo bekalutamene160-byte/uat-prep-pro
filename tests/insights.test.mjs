@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildInsights, coachPrompt } from "../lib/insights.mjs";
+import { buildInsights } from "../lib/insights.mjs";
 
 const now = new Date("2026-12-24T09:00:00Z");
 const questions = [
@@ -24,5 +24,4 @@ test("a new student has no invented numbers", () => {
   const { tracks, streak } = buildInsights(questions, [], now);
   assert.equal(tracks.AAU.accuracy, null);
   assert.equal(streak, 0);
-  assert.match(coachPrompt("AAU", tracks.AAU, streak), /0 of 6 answered, no% correct/);
 });

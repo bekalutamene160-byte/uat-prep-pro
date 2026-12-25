@@ -38,6 +38,7 @@ export default function MockExam({ track }: { track: "AAU" | "AASTU" }) {
   const [seconds, setSeconds] = useState(0);
   const [results, setResults] = useState<Record<string, Feedback> | null>(null);
   const [wrongOnly, setWrongOnly] = useState(false);
+  const [chatFor, setChatFor] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const startedAt = useRef(0);
@@ -116,6 +117,7 @@ export default function MockExam({ track }: { track: "AAU" | "AASTU" }) {
   useEffect(() => {
     if (!questions.length || results) return;
     const keys = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey) return;
       const key = event.key.toLowerCase();
       if ("abcd".includes(key) && key.length === 1) choose("abcd".indexOf(key));
       else if (key === "arrowright") setIndex((i) => Math.min(questions.length - 1, i + 1));
@@ -190,6 +192,9 @@ export default function MockExam({ track }: { track: "AAU" | "AASTU" }) {
               <p className={right(item.id) ? "text-emerald-400" : "text-rose-400"}>Your answer: {item.options[answers[item.id]] ?? "not answered"}</p>
               <p className="text-slate-300">Correct: {item.options[results[item.id]?.correct]}</p>
               {results[item.id] && <Explanation feedback={results[item.id]} />}
+              {tutorOn && (chatFor === item.id
+                ? <AiTutor questionId={item.id} choice={answers[item.id] ?? -1} premium={full} />
+                : <button onClick={() => setChatFor(item.id)} className="text-xs font-black text-purple-300 underline">Ask the AI tutor</button>)}
             </div>
           );
         })}
@@ -226,7 +231,7 @@ export default function MockExam({ track }: { track: "AAU" | "AASTU" }) {
           <button onClick={check} disabled={busy || answers[q.id] === undefined} className={`${button} w-full bg-purple-600 text-white`}>{busy ? "Checking..." : "Check answer"}</button>
         )}
         {feedback && <Explanation feedback={feedback} />}
-        {mode === "study" && tutorOn && <AiTutor key={`${q.id}-${!!feedback}`} questionId={q.id} choice={feedback ? answers[q.id] : -1} />}
+        {mode === "study" && tutorOn && <AiTutor key={q.id} questionId={q.id} choice={feedback ? answers[q.id] : -1} premium={full} />}
         <div className="flex justify-between gap-3">
           <button onClick={() => setIndex(index - 1)} disabled={index === 0} className={plain}>Previous</button>
           <button onClick={() => setIndex(index + 1)} disabled={index === questions.length - 1} className={plain}>Next</button>

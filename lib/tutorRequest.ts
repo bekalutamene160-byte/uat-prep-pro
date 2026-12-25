@@ -25,5 +25,5 @@ export async function readTutorRequest(request: Request) {
   if (!question) return fail(404, "Question not found.");
   if (!(await canAccessQuestion(email, question))) return fail(403, "Unlock this track to use the tutor here.");
 
-  return { email, choice: choice as number, question };
+  return { email, choice: choice as number, question, body };
 }

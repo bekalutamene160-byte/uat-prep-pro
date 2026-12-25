@@ -122,17 +122,17 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
     bundle: {
       title: "All-Track Bundle", price: "449 ETB", tagline: "AAU and AASTU/ASTU",
       description: "Full access to both question banks.",
-      features: ["Over 700 questions with explanations", "Timed mock exams and mistake review", "AI tutor and AI study coach", "Telegram support"],
+      features: ["Over 700 questions with explanations", "Timed mock exams and mistake review", "AI tutor chat on every question", "AI study report", "Telegram support"],
     },
     aau: {
       title: "AAU Pass", price: "299 ETB", tagline: "AAU UAT preparation",
       description: "Full access to Verbal, Analytical and Quantitative questions.",
-      features: ["Over 400 AAU questions with explanations", "Timed mock exams and mistake review", "AI tutor and AI study coach"],
+      features: ["Over 400 AAU questions with explanations", "Timed mock exams and mistake review", "AI tutor chat on every question", "AI study report"],
     },
     aastu: {
       title: "AASTU / ASTU Pass", price: "199 ETB", tagline: "STEM preparation",
       description: "Full access to the five STEM subjects.",
-      features: ["Over 300 questions: Maths, Physics, Chemistry, Biology, English", "Timed mock exams and mistake review", "AI tutor and AI study coach"],
+      features: ["Over 300 questions: Maths, Physics, Chemistry, Biology, English", "Timed mock exams and mistake review", "AI tutor chat on every question", "AI study report"],
     },
   };
 

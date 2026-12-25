@@ -555,9 +555,10 @@ function AdvancedExamEngineCore() {
 
             {tutorOn && currentQ && !isLocked && (
               <AiTutor
-                key={`${currentQ.id}-${isCurrentSubmitted}`}
+                key={currentQ.id}
                 questionId={currentQ.id}
                 choice={isCurrentSubmitted ? (selectedOption ?? -1) : -1}
+                premium={isUnlocked}
               />
             )}
 

@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowRight, Flame, RotateCcw, Sparkles, Target, Timer, T
 import type { Access } from "@/lib/access";
 import type { buildInsights } from "@/lib/insights.mjs";
 import { Activity, Donut, Radar } from "./Charts";
+import Report, { type StudyReport } from "./Report";
 
 type Insights = ReturnType<typeof buildInsights>;
 type Props = { insights: Insights; access: Access; aiOn: boolean; dailyGoal: number };
@@ -16,7 +17,7 @@ const label: Record<string, string> = { strong: "Strength", fair: "Improving", w
 
 export default function DashboardUI({ insights, access, aiOn, dailyGoal }: Props) {
   const [track, setTrack] = useState<"AAU" | "AASTU">(!access.hasAAU && access.hasAASTU ? "AASTU" : "AAU");
-  const [advice, setAdvice] = useState<Record<string, { text: string; error?: boolean }>>({});
+  const [advice, setAdvice] = useState<Record<string, { report?: StudyReport; error?: string }>>({});
   const [busy, setBusy] = useState(false);
   const stats = insights.tracks[track];
   const slug = track.toLowerCase();
@@ -27,9 +28,9 @@ export default function DashboardUI({ insights, access, aiOn, dailyGoal }: Props
     try {
       const res = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ track }) });
       const data = await res.json().catch(() => ({}));
-      setAdvice((all) => ({ ...all, [track]: res.ok ? { text: data.advice } : { text: data.error || "The AI coach is unavailable.", error: true } }));
+      setAdvice((all) => ({ ...all, [track]: res.ok ? { report: data.report } : { error: data.error || "The AI coach is unavailable." } }));
     } catch {
-      setAdvice((all) => ({ ...all, [track]: { text: "Network problem. Try again.", error: true } }));
+      setAdvice((all) => ({ ...all, [track]: { error: "Network problem. Try again." } }));
     }
     setBusy(false);
   }
@@ -72,15 +73,14 @@ export default function DashboardUI({ insights, access, aiOn, dailyGoal }: Props
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-black text-white"><Sparkles className="h-5 w-5 text-purple-400" /> AI study coach</h2>
-            <p className="text-sm text-slate-400">A personal summary of your strengths, weaknesses and a 7-day plan.</p>
+            <p className="text-sm text-slate-400">Figures calculated from your answers, explained by AI, with a 7-day plan.</p>
           </div>
           <button onClick={coach} disabled={busy || !aiOn} className="shrink-0 rounded-2xl bg-purple-600 px-5 py-3 text-xs font-black text-white disabled:opacity-50">
-            {!aiOn ? "AI not configured" : busy ? "Analysing..." : advice[track] && !advice[track].error ? "Refresh plan" : "Get my AI plan"}
+            {!aiOn ? "AI not configured" : busy ? "Analysing..." : advice[track]?.report ? "Refresh report" : "Get my AI report"}
           </button>
         </div>
-        {advice[track] && (
-          <p aria-live="polite" className={`mt-4 whitespace-pre-line text-sm leading-relaxed ${advice[track].error ? "text-amber-400" : "text-slate-200"}`}>{advice[track].text}</p>
-        )}
+        {advice[track]?.error && <p role="alert" className="mt-4 text-sm text-amber-400">{advice[track].error}</p>}
+        {advice[track]?.report && <Report report={advice[track].report} />}
       </section>
 
       <div className="grid md:grid-cols-2 gap-4">

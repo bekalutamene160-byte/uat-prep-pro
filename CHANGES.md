@@ -47,3 +47,10 @@
 - Mock exam: study mode (instant explanation and pro tip) and exam mode, question map, flags, keyboard shortcuts, subject scores, mistake filter.
 - Dashboard: skill radar, coverage donut, daily activity and accuracy trend from saved answers.
 - New README with screenshots. No new SQL and no new packages.
+
+## AI chat, grounded report and home page motion
+- Premium per-question chat (streamed, signed history, server-side premium check).
+- Study report: facts from code, wording from the model, numbers validated, rule-based fallback, print to PDF.
+- `npm run ai:eval` to measure the tutor.
+- Home page: particle network, chat demo, AI pipeline, subject ticker, draggable 3D subject ring. Exam summary moved out (still on /about-uat).
+- Optional setting `AI_CHAT_DAILY_LIMIT`. No new SQL or packages.

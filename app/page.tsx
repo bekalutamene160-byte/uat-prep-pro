@@ -1,9 +1,9 @@
 import Link from "next/link";
 import {
-  ArrowRight, Atom, BookMarked, BookOpen, BrainCircuit, CalendarCheck, CheckCircle2, Flame, GraduationCap,
-  LayoutDashboard, LifeBuoy, LineChart, RotateCcw, Send, ShieldCheck, Sparkles, Target, Timer, Zap,
+  ArrowRight, Atom, BookMarked, BookOpen, BrainCircuit, CalendarCheck, CheckCircle2, Flame, LayoutDashboard, LifeBuoy, LineChart, RotateCcw, Send, ShieldCheck, Sparkles, Target, Timer, Zap,
 } from "lucide-react";
 import { CountUp, Reveal, Tilt } from "@/components/Effects";
+import { ChatDemo, NeuralField, ScrollAndGlow, SubjectOrbit } from "@/components/HomeMotion";
 import { loadAccess, NO_ACCESS } from "@/lib/access";
 import { getEmail } from "@/lib/session";
 
@@ -32,17 +32,22 @@ const links = [
   { href: "/about-uat", title: "Exam Guide", text: "Eligibility, fees, structure and cut-off points.", icon: BookOpen },
 ];
 
-const exams = [
-  {
-    id: "aau", name: "AAU UAT", school: "Addis Ababa University", icon: GraduationCap,
-    intro: "A computer-based aptitude test of verbal and quantitative reasoning. It tests logic and speed, not memorised textbooks.",
-    facts: [["Questions", "100 multiple choice"], ["Time", "2 hours, 60 minutes per section"], ["Sections", "Verbal (55) and Quantitative (45)"], ["Admission score", "50% Grade 12 exam + 50% UAT"]],
-  },
-  {
-    id: "aastu", name: "AASTU / ASTU", school: "Science and Technology Universities", icon: Atom,
-    intro: "A STEM entrance exam that tests how you apply science and maths to multi-step problems.",
-    facts: [["Format", "Multiple choice"], ["Time", "About 2 to 3 hours"], ["Subjects", "Maths, Physics, Chemistry, Biology, English"], ["After admission", "Freshman year GPA decides your department"]],
-  },
+const orbit = [
+  { id: "verbal", track: "aau", name: "Verbal Reasoning", count: 182 },
+  { id: "quantitative", track: "aau", name: "Quantitative Aptitude", count: 150 },
+  { id: "analytical", track: "aau", name: "Analytical Reasoning", count: 93 },
+  { id: "phy", track: "aastu", name: "Physics", count: 70 },
+  { id: "chem", track: "aastu", name: "Chemistry", count: 70 },
+  { id: "eng_aastu", track: "aastu", name: "English", count: 69 },
+  { id: "bio", track: "aastu", name: "Biology", count: 69 },
+  { id: "math", track: "aastu", name: "Mathematics", count: 67 },
+];
+
+const pipeline = [
+  { icon: Target, title: "You answer", text: "Each answer is graded on the server and saved." },
+  { icon: LineChart, title: "Code measures", text: "Accuracy, weak subjects and priorities are calculated, not guessed." },
+  { icon: BrainCircuit, title: "A model explains", text: "It works from the question, the answer key and your figures." },
+  { icon: ShieldCheck, title: "Checks run", text: "Report figures are verified, and the answer stays hidden until you try." },
 ];
 
 const promises = [
@@ -53,13 +58,13 @@ const promises = [
 ];
 
 const plans = [
-  { id: "aau", name: "The 6-Kilo Key", tag: "AAU Gateway", price: 299, points: ["420+ advanced AAU problems", "Explanations and pro tips", "AI tutor and AI coach on the full bank", "Mock exams and mistake review"] },
-  { id: "bundle", name: "The Ultimate Lifeline", tag: "Best value: all access", price: 449, points: ["770+ problems, AAU and AASTU/ASTU", "Weekly Telegram tests and daily support", "Real admission guides and free books", "Every AI feature, priority support"] },
-  { id: "aastu", name: "The ASTU/AASTU Blueprint", tag: "AASTU / ASTU focus", price: 199, points: ["340+ problems across 5 subjects", "Explanations and pro tips", "AI tutor and AI coach on the full bank", "Mock exams and mistake review"] },
+  { id: "aau", name: "The 6-Kilo Key", tag: "AAU Gateway", price: 299, points: ["420+ advanced AAU problems", "Explanations and pro tips", "AI tutor chat on every question", "AI study report", "Mock exams and mistake review"] },
+  { id: "bundle", name: "The Ultimate Lifeline", tag: "Best value: all access", price: 449, points: ["770+ problems, AAU and AASTU/ASTU", "Weekly Telegram tests and daily support", "Real admission guides and free books", "AI tutor chat and AI study report", "Priority support"] },
+  { id: "aastu", name: "The ASTU/AASTU Blueprint", tag: "AASTU / ASTU focus", price: 199, points: ["340+ problems across 5 subjects", "Explanations and pro tips", "AI tutor chat on every question", "AI study report", "Mock exams and mistake review"] },
 ] as const;
 
 const faqs = [
-  ["What can I try for free?", "The first 50 questions of each track with explanations, including the AI tools on those questions. Sign in to save progress."],
+  ["What can I try for free?", "The first 50 questions of each track with explanations, including AI hints and explanations on those questions. The AI chat is part of premium."],
   ["How do I get access after paying?", "Submit your CBE or Telebirr transaction reference. Your access opens once we have verified the payment."],
   ["Can the AI be wrong?", "Yes. Check it against the written explanation and use the report button if something looks wrong."],
   ["What if I am preparing for both exams?", "Choose the all-access bundle: it opens both question banks."],
@@ -73,6 +78,7 @@ export default async function HomePage() {
 
   return (
     <div className="relative overflow-x-hidden">
+      <ScrollAndGlow />
       <div className="pointer-events-none fixed inset-0 -z-10">
         <div className="absolute -top-24 -left-20 h-[600px] w-[600px] rounded-full bg-purple-700/20 blur-[140px] animate-pulse" />
         <div className="absolute top-1/3 -right-24 h-[500px] w-[500px] rounded-full bg-blue-700/15 blur-[130px] animate-pulse [animation-delay:1.5s]" />
@@ -87,7 +93,8 @@ export default async function HomePage() {
       <div className="mx-auto max-w-6xl px-4">
         {pending && <p className="mt-6 rounded-2xl border border-amber-500/30 bg-amber-950/30 p-4 text-sm text-amber-200">We are verifying your payment. Your access opens as soon as it is approved.</p>}
 
-        <section className="grid items-center gap-12 py-16 lg:grid-cols-2 lg:py-24">
+        <section className="relative isolate grid items-center gap-12 py-16 lg:grid-cols-2 lg:py-24">
+          <NeuralField />
           <div className="space-y-7">
             <span className="inline-flex items-center gap-2 rounded-full border border-purple-500/40 bg-purple-500/10 px-4 py-1.5 text-[11px] font-black uppercase tracking-[0.2em] text-purple-300"><Sparkles className="h-4 w-4" /> AI-powered UAT preparation</span>
             <h1 className="text-4xl sm:text-6xl font-black leading-[1.05] tracking-tighter text-white">
@@ -128,6 +135,12 @@ export default async function HomePage() {
           </div>
         </section>
 
+        <div aria-hidden className="overflow-hidden border-y border-slate-800 py-4 [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)]">
+          <div className="marquee">
+            {[...orbit, ...orbit].map((s, i) => <span key={i} className="mx-6 whitespace-nowrap text-sm font-black uppercase tracking-widest text-slate-500">{s.name} <span className="text-purple-500">✦</span></span>)}
+          </div>
+        </div>
+
         <section className="py-10">
           <Heading kicker="Jump in" title="Where do you want to go?" />
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -146,44 +159,39 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section id="ai" className="py-16">
-          <Heading kicker="Your unfair advantage" title="An AI tutor and coach beside every question" text="Free students can try them on the free questions. Premium puts them on the whole question bank." />
-          <div className="grid gap-5 md:grid-cols-3">
-            {[
-              { icon: Sparkles, title: "Never stay stuck", text: "Ask for a hint that does not give the answer away, then a short explanation of where you went wrong." },
-              { icon: BrainCircuit, title: "A plan made for you", text: "The coach reads your results and tells you what to practise over the next seven days." },
-              { icon: LineChart, title: "See yourself improve", text: "Charts show accuracy by subject, your daily work and the gaps that are left." },
-            ].map((item, i) => (
-              <Reveal key={item.title} delay={i * 120}>
-                <Tilt className="h-full"><div className={`${panel} !border-purple-500/30 bg-gradient-to-b from-purple-950/50`}><item.icon className="float h-8 w-8 text-purple-300" /><h3 className="mt-5 text-lg font-black text-white">{item.title}</h3><p className="mt-2 text-sm text-slate-400">{item.text}</p></div></Tilt>
-              </Reveal>
-            ))}
+        <section id="ai" className="scroll-mt-20 py-16">
+          <Heading kicker="Artificial intelligence, built with care" title="An AI tutor that works from your exam, not from guesswork" text="Hints and short explanations on the free questions. Premium adds a conversation about any question in your track." />
+          <div className="grid items-center gap-10 lg:grid-cols-2">
+            <Reveal><ChatDemo /></Reveal>
+            <div className="space-y-4">
+              {[
+                { icon: Sparkles, title: "Hints before answers", text: "Until you answer, the tutor is not given the answer key, so it guides you instead of reading it out." },
+                { icon: BrainCircuit, title: "A conversation per question", text: "Ask why, ask for a simpler explanation, or ask for a similar problem to try." },
+                { icon: LineChart, title: "A report you can trust", text: "Your dashboard turns results into priorities and a 7-day plan, with figures calculated from your own answers." },
+              ].map((item, i) => (
+                <Reveal key={item.title} delay={i * 120}>
+                  <div className={`${panel} !h-auto flex gap-4 !p-5`}><item.icon className="h-6 w-6 shrink-0 text-purple-300" /><div><h3 className="font-black text-white">{item.title}</h3><p className="mt-1 text-sm text-slate-400">{item.text}</p></div></div>
+                </Reveal>
+              ))}
+            </div>
           </div>
-          <Reveal className="mt-8 text-center"><Link href="#pricing" className={primary}>Unlock AI help on every question <ArrowRight className="h-4 w-4" /></Link></Reveal>
-        </section>
-
-        <section id="exams" className="py-16">
-          <Heading kicker="Know your exam" title="About the two entrance exams" text="The essentials for each. Rules, fees and dates change, so confirm them with the university before you register." />
-          <div className="grid gap-6 lg:grid-cols-2">
-            {exams.map((exam, i) => (
-              <Reveal key={exam.id} delay={i * 150}>
-                <div className={panel}>
-                  <div className="flex items-center gap-4">
-                    <span className="rounded-2xl border border-purple-500/40 bg-purple-500/10 p-3"><exam.icon className="h-7 w-7 text-purple-300" /></span>
-                    <div><h3 className="text-xl font-black text-white">{exam.name}</h3><p className="text-xs font-bold text-slate-500">{exam.school}</p></div>
-                  </div>
-                  <p className="mt-4 text-sm leading-relaxed text-slate-300">{exam.intro}</p>
-                  <dl className="mt-5 divide-y divide-slate-800 text-sm">
-                    {exam.facts.map(([term, value]) => <div key={term} className="flex justify-between gap-4 py-2.5"><dt className="text-slate-500">{term}</dt><dd className="text-right font-bold text-slate-200">{value}</dd></div>)}
-                  </dl>
-                  <div className="mt-5 flex flex-wrap gap-3">
-                    <Link href="/about-uat" className={secondary}>Read the full guide</Link>
-                    <Link href={`/exams?track=${exam.id}`} className={primary}>Practise {exam.name}</Link>
-                  </div>
+          <div className="mt-12 grid gap-4 md:grid-cols-4">
+            {pipeline.map((step, i) => (
+              <Reveal key={step.title} delay={i * 150}>
+                <div className="flow h-full rounded-2xl border border-slate-800 bg-slate-950/70 p-5">
+                  <step.icon className="h-6 w-6 text-indigo-300" />
+                  <h3 className="mt-3 text-sm font-black text-white">{i + 1}. {step.title}</h3>
+                  <p className="mt-1 text-xs text-slate-400">{step.text}</p>
                 </div>
               </Reveal>
             ))}
           </div>
+          <p className="mt-6 text-center text-xs text-slate-500">AI can still be wrong. Every explanation can be reported for review.</p>
+        </section>
+
+        <section className="py-10">
+          <Heading kicker="Explore" title="Spin to choose a subject" text="Drag or swipe the ring, then open a subject to practise it." />
+          <SubjectOrbit subjects={orbit} />
         </section>
 
         <section className="py-16">
